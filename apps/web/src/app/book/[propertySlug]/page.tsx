@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Input } from "@/components/ui/Input";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { formatCurrency } from "@/lib/utils";
+import { DEMO_AVAILABILITY_RESULTS } from "@/lib/demo-data";
 
 interface RoomAvailabilityResult {
   roomTypeId: string;
@@ -159,12 +160,39 @@ export default function HostedBookingPage() {
             icon={BedDouble}
             title="Select your dates to view available rooms"
             description="Choose your check-in and check-out dates above to see live room availability and rates."
+            action={
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setHasSearched(true);
+                  setError(null);
+                  setResults(DEMO_AVAILABILITY_RESULTS);
+                }}
+              >
+                Load Demo Rooms
+              </Button>
+            }
           />
         ) : results.length === 0 && !loading ? (
           <EmptyState
             icon={BedDouble}
             title="No rooms available for these dates"
-            description="Try adjusting your check-in/check-out dates or reducing the number of rooms."
+            description="Try adjusting your check-in/check-out dates or load demo rooms to preview the booking flow."
+            action={
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setError(null);
+                  setResults(DEMO_AVAILABILITY_RESULTS);
+                }}
+              >
+                Load Demo Rooms
+              </Button>
+            }
           />
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">

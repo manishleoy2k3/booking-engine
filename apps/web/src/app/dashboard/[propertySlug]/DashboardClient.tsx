@@ -35,6 +35,7 @@ import { Badge, statusToBadgeVariant } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import { DEMO_BOOKINGS, DEMO_ROOM_TYPES } from "@/lib/demo-data";
 
 interface BookingSummary {
   id: string;
@@ -90,20 +91,30 @@ export function DashboardClient({
   const [activeTab, setActiveTab] = useState("overview");
   const [resSearch, setResSearch] = useState("");
   const [resStatus, setResStatus] = useState("ALL");
+  const [useDemo, setUseDemo] = useState(bookings.length === 0 && roomTypes.length === 0);
 
-  const confirmedBookings = bookings.filter((b) => b.status === "CONFIRMED");
+  const activeBookings = useDemo && bookings.length === 0 ? DEMO_BOOKINGS : bookings;
+  const activeRoomTypes = useDemo && roomTypes.length === 0 ? DEMO_ROOM_TYPES : roomTypes;
+  const activeTotalRooms =
+    useDemo && totalRooms === 0
+      ? DEMO_ROOM_TYPES.reduce((sum, rt) => sum + rt.totalRooms, 0)
+      : totalRooms;
+  const activeCategoriesCount =
+    useDemo && roomCategoriesCount === 0 ? DEMO_ROOM_TYPES.length : roomCategoriesCount;
+
+  const confirmedBookings = activeBookings.filter((b) => b.status === "CONFIRMED");
   const totalRevenueMinor = confirmedBookings.reduce((sum, b) => sum + b.totalAmountMinor, 0);
   const todayStr = new Date().toISOString().slice(0, 10);
-  const arrivalsToday = bookings.filter((b) => b.checkInDate.slice(0, 10) === todayStr);
-  const departuresToday = bookings.filter((b) => b.checkOutDate.slice(0, 10) === todayStr);
-  const occupancyPct = totalRooms > 0 ? Math.min(100, Math.round((confirmedBookings.length / totalRooms) * 100)) : 0;
+  const arrivalsToday = activeBookings.filter((b) => b.checkInDate.slice(0, 10) === todayStr);
+  const departuresToday = activeBookings.filter((b) => b.checkOutDate.slice(0, 10) === todayStr);
+  const occupancyPct = activeTotalRooms > 0 ? Math.min(100, Math.round((confirmedBookings.length / activeTotalRooms) * 100)) : 0;
 
   const navItems: NavItem[] = [
     { id: "overview", label: "Dashboard", icon: LayoutDashboard, active: activeTab === "overview", onClick: () => setActiveTab("overview") },
-    { id: "reservations", label: "Reservations", icon: CalendarCheck, badge: bookings.length, active: activeTab === "reservations", onClick: () => setActiveTab("reservations") },
+    { id: "reservations", label: "Reservations", icon: CalendarCheck, badge: activeBookings.length, active: activeTab === "reservations", onClick: () => setActiveTab("reservations") },
     { id: "calendar", label: "Availability Calendar", icon: Calendar, active: activeTab === "calendar", onClick: () => setActiveTab("calendar") },
-    { id: "categories", label: "Room Categories", icon: BedDouble, badge: roomCategoriesCount, active: activeTab === "categories", onClick: () => setActiveTab("categories") },
-    { id: "rooms", label: "Physical Rooms", icon: DoorOpen, badge: totalRooms, active: activeTab === "rooms", onClick: () => setActiveTab("rooms") },
+    { id: "categories", label: "Room Categories", icon: BedDouble, badge: activeCategoriesCount, active: activeTab === "categories", onClick: () => setActiveTab("categories") },
+    { id: "rooms", label: "Physical Rooms", icon: DoorOpen, badge: activeTotalRooms, active: activeTab === "rooms", onClick: () => setActiveTab("rooms") },
     { id: "rates", label: "Rate Plans", icon: Tag, active: activeTab === "rates", onClick: () => setActiveTab("rates") },
     { id: "payments", label: "Payments", icon: CreditCard, active: activeTab === "payments", onClick: () => setActiveTab("payments") },
     { id: "reports", label: "Reports", icon: FileBarChart2, active: activeTab === "reports", onClick: () => setActiveTab("reports") },
@@ -121,12 +132,22 @@ export function DashboardClient({
       userRole="Hotel Manager"
       userEmail={`desk@${propertySlug}.hotelflow.io`}
       headerActions={
-        <Link href={`/book/${propertySlug}`}>
-          <Button size="sm">
-            Hosted Booking Page
-            <ExternalLink className="h-3.5 w-3.5" />
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant={useDemo ? "secondary" : "outline"}
+            size="sm"
+            onClick={() => setUseDemo((v) => !v)}
+          >
+            {useDemo ? "Demo Data: ON (Clear)" : "Load Demo Data"}
           </Button>
-        </Link>
+          <Link href={`/book/${propertySlug}`}>
+            <Button size="sm">
+              Hosted Booking Page
+              <ExternalLink className="h-3.5 w-3.5" />
+            </Button>
+          </Link>
+        </div>
       }
     >
       <div className="space-y-6">
@@ -155,7 +176,7 @@ export function DashboardClient({
           <KpiCard label="Today's Arrivals" value={arrivalsToday.length} icon={LogIn} />
           <KpiCard label="Today's Departures" value={departuresToday.length} icon={LogOut} />
           <KpiCard label="Confirmed Bookings" value={confirmedBookings.length} icon={CalendarCheck} />
-          <KpiCard label="Available Rooms" value={totalRooms} subtitle={`${roomCategoriesCount} categories`} icon={BedDouble} />
+          <KpiCard label="Available Rooms" value={activeTotalRooms} subtitle={`${activeCategoriesCount} categories`} icon={BedDouble} />
           <KpiCard label="Occupancy" value={`${occupancyPct}%`} icon={Percent} />
           <KpiCard
             label="Booking Revenue"
@@ -247,10 +268,10 @@ export function DashboardClient({
               <CardTitle>Recent Reservations</CardTitle>
               <CardDescription>Latest bookings for {propertyName}</CardDescription>
             </div>
-            <Badge variant="neutral">{bookings.length} total</Badge>
+            <Badge variant="neutral">{activeBookings.length} total</Badge>
           </CardHeader>
           <CardContent>
-            {bookings.length === 0 ? (
+            {activeBookings.length === 0 ? (
               <EmptyState
                 icon={CalendarCheck}
                 title="No reservations yet"
@@ -275,7 +296,7 @@ export function DashboardClient({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {bookings.slice(0, 10).map((b) => (
+                    {activeBookings.slice(0, 10).map((b) => (
                       <tr key={b.id} className="hover:bg-slate-50/70">
                         <td className="py-3 pr-4 font-mono text-xs font-medium text-slate-900">
                           {b.bookingReference}
@@ -340,7 +361,7 @@ export function DashboardClient({
                 </div>
               </CardHeader>
               <CardContent>
-                {bookings.filter((b) => {
+                {activeBookings.filter((b) => {
                   const q = resSearch.trim().toLowerCase();
                   const matchQ = !q || b.guestName.toLowerCase().includes(q) || b.bookingReference.toLowerCase().includes(q);
                   const matchS = resStatus === "ALL" || b.status.toUpperCase() === resStatus;
@@ -365,7 +386,7 @@ export function DashboardClient({
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
-                        {bookings
+                        {activeBookings
                           .filter((b) => {
                             const q = resSearch.trim().toLowerCase();
                             const matchQ = !q || b.guestName.toLowerCase().includes(q) || b.bookingReference.toLowerCase().includes(q);
@@ -403,7 +424,7 @@ export function DashboardClient({
             />
             <Card>
               <CardContent className="pt-5">
-                {roomTypes.length === 0 ? (
+                {activeRoomTypes.length === 0 ? (
                   <EmptyState
                     icon={Calendar}
                     title="No room categories configured"
@@ -427,7 +448,7 @@ export function DashboardClient({
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
-                        {roomTypes.map((rt) => (
+                        {activeRoomTypes.map((rt) => (
                           <tr key={rt.id}>
                             <td className="py-3 pr-4 font-medium text-slate-900">{rt.name}</td>
                             {Array.from({ length: 7 }).map((_, i) => (
@@ -454,7 +475,7 @@ export function DashboardClient({
               title="Room Categories"
               description="Sellable room types, base rates, and occupancy limits."
             />
-            {roomTypes.length === 0 ? (
+            {activeRoomTypes.length === 0 ? (
               <EmptyState
                 icon={BedDouble}
                 title="No room categories found"
@@ -462,7 +483,7 @@ export function DashboardClient({
               />
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {roomTypes.map((rt) => (
+                {activeRoomTypes.map((rt) => (
                   <Card key={rt.id}>
                     <CardHeader>
                       <div className="flex items-center justify-between">

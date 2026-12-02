@@ -29,6 +29,7 @@ import {
   CartesianGrid,
 } from "recharts";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import { DEMO_AUDIT_LOGS, DEMO_PLANS, DEMO_TENANTS } from "@/lib/demo-data";
 
 interface TenantRow {
   id: string;
@@ -90,7 +91,11 @@ export function AdminClient({
 }) {
   const [section, setSection] = useState<AdminSection>("overview");
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [tenants, setTenants] = useState<TenantRow[]>(initialTenants);
+  const [useDemo, setUseDemo] = useState(initialTenants.length === 0);
+  const [customTenants, setCustomTenants] = useState<TenantRow[]>(initialTenants);
+  const tenants = useDemo && customTenants.length === 0 ? DEMO_TENANTS : customTenants;
+  const activePlans = useDemo && plans.length === 0 ? DEMO_PLANS : plans;
+  const activeAuditLogs = useDemo && auditLogs.length === 0 ? DEMO_AUDIT_LOGS : auditLogs;
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -135,7 +140,7 @@ export function AdminClient({
       if (!res.ok) {
         setMessage({ type: "err", text: json.error || "Failed to create tenant" });
       } else {
-        setTenants((prev) => [
+        setCustomTenants((prev) => [
           { ...json.data, createdAt: new Date().toISOString(), properties: [] },
           ...prev,
         ]);
@@ -160,8 +165,8 @@ export function AdminClient({
     { id: "overview", label: "Overview", icon: LayoutDashboard },
     { id: "analytics", label: "Analytics & Revenue", icon: Activity },
     { id: "tenants", label: "Tenants & Hotels", icon: Building2, badge: tenants.length },
-    { id: "subscriptions", label: "Plans & Billing", icon: CreditCard, badge: plans.length },
-    { id: "audit", label: "Audit Logs", icon: FileText, badge: auditLogs.length },
+    { id: "subscriptions", label: "Plans & Billing", icon: CreditCard, badge: activePlans.length },
+    { id: "audit", label: "Audit Logs", icon: FileText, badge: activeAuditLogs.length },
     { id: "settings", label: "Platform Settings", icon: ShieldCheck },
   ];
 
@@ -287,6 +292,17 @@ export function AdminClient({
           </div>
 
           <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setUseDemo((v) => !v)}
+              className={`rounded-full border px-3 py-1 text-[11px] font-medium transition-colors ${
+                useDemo
+                  ? "border-indigo-500/40 bg-indigo-500/15 text-indigo-300 hover:bg-indigo-500/25"
+                  : "border-white/10 bg-white/5 text-slate-400 hover:text-white"
+              }`}
+            >
+              {useDemo ? "Demo Data: ON (Clear)" : "Load Demo Data"}
+            </button>
             <span
               className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
                 dbConnected
@@ -377,11 +393,11 @@ export function AdminClient({
                     </div>
                     <div className="flex items-center justify-between rounded-xl border border-white/10 bg-[#0B0F19] px-3.5 py-2.5">
                       <span className="text-slate-400">PLANS</span>
-                      <span className="font-semibold text-indigo-400 tabular-nums">{plans.length}</span>
+                      <span className="font-semibold text-indigo-400 tabular-nums">{activePlans.length}</span>
                     </div>
                     <div className="flex items-center justify-between rounded-xl border border-white/10 bg-[#0B0F19] px-3.5 py-2.5">
                       <span className="text-slate-400">AUDIT</span>
-                      <span className="font-semibold text-indigo-400 tabular-nums">{auditLogs.length}</span>
+                      <span className="font-semibold text-indigo-400 tabular-nums">{activeAuditLogs.length}</span>
                     </div>
                   </div>
 
@@ -439,12 +455,12 @@ export function AdminClient({
                   </div>
                   <div className="rounded-2xl border border-white/10 bg-[#111623] p-4">
                     <p className="text-xs font-medium text-violet-400">SaaS Plans</p>
-                    <p className="mt-2 text-2xl font-bold text-white tabular-nums">{plans.length}</p>
+                    <p className="mt-2 text-2xl font-bold text-white tabular-nums">{activePlans.length}</p>
                     <p className="mt-1 text-[11px] text-slate-400">Active tiers</p>
                   </div>
                   <div className="rounded-2xl border border-white/10 bg-[#111623] p-4">
                     <p className="text-xs font-medium text-amber-400">Audit Events</p>
-                    <p className="mt-2 text-2xl font-bold text-white tabular-nums">{auditLogs.length}</p>
+                    <p className="mt-2 text-2xl font-bold text-white tabular-nums">{activeAuditLogs.length}</p>
                     <p className="mt-1 text-[11px] text-slate-400">Immutable log</p>
                   </div>
                 </div>
@@ -691,7 +707,7 @@ export function AdminClient({
 
           {section === "subscriptions" && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {plans.map((plan) => (
+              {activePlans.map((plan) => (
                 <div key={plan.id} className="rounded-2xl border border-white/10 bg-[#111623] p-5 space-y-4">
                   <div className="flex items-center justify-between">
                     <h3 className="text-base font-semibold text-white">{plan.name}</h3>
@@ -718,16 +734,124 @@ export function AdminClient({
             </div>
           )}
 
-          {(section === "analytics" || section === "settings") && (
-            <div className="rounded-2xl border border-white/10 bg-[#111623] p-6 space-y-2">
-              <h2 className="text-base font-semibold text-white">
-                {navItems.find((n) => n.id === section)?.label}
-              </h2>
-              <p className="text-xs text-slate-400">
-                {section === "analytics"
-                  ? "Platform-wide revenue and booking analytics will appear here once time-series reporting endpoints are connected."
-                  : "Global platform security, CORS, and webhook configuration settings."}
-              </p>
+          {section === "analytics" && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <div className="rounded-2xl border border-white/10 bg-[#111623] p-4">
+                  <p className="text-xs font-medium text-emerald-400">Sample MRR</p>
+                  <p className="mt-2 text-2xl font-bold text-white tabular-nums">₹1,42,500</p>
+                  <p className="mt-1 text-[11px] text-slate-400">+12.5% vs last month</p>
+                </div>
+                <div className="rounded-2xl border border-white/10 bg-[#111623] p-4">
+                  <p className="text-xs font-medium text-indigo-400">Booking Volume</p>
+                  <p className="mt-2 text-2xl font-bold text-white tabular-nums">465</p>
+                  <p className="mt-1 text-[11px] text-slate-400">Last 30 days (sample)</p>
+                </div>
+                <div className="rounded-2xl border border-white/10 bg-[#111623] p-4">
+                  <p className="text-xs font-medium text-violet-400">Active Hotels</p>
+                  <p className="mt-2 text-2xl font-bold text-white tabular-nums">{activeTenantsCount}</p>
+                  <p className="mt-1 text-[11px] text-slate-400">{totalPropertiesCount} properties</p>
+                </div>
+                <div className="rounded-2xl border border-white/10 bg-[#111623] p-4">
+                  <p className="text-xs font-medium text-amber-400">Avg. Occupancy</p>
+                  <p className="mt-2 text-2xl font-bold text-white tabular-nums">78%</p>
+                  <p className="mt-1 text-[11px] text-slate-400">Across active properties</p>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-white/10 bg-[#111623] p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-semibold text-white">Revenue &amp; Booking Trajectory</h2>
+                    <p className="text-xs text-slate-400">
+                      Sample monthly platform analytics (time-series API pending)
+                    </p>
+                  </div>
+                  <span className="rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-1 text-[11px] font-medium text-indigo-300">
+                    Sample Data
+                  </span>
+                </div>
+                <div className="h-72 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={SAMPLE_REVENUE_TREND} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="analyticsIndigo" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#6366f1" stopOpacity={0.35} />
+                          <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
+                        </linearGradient>
+                        <linearGradient id="analyticsViolet" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#a855f7" stopOpacity={0.25} />
+                          <stop offset="95%" stopColor="#a855f7" stopOpacity={0} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
+                      <XAxis dataKey="month" tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} />
+                      <YAxis tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: "#0D111D",
+                          borderColor: "rgba(255,255,255,0.1)",
+                          borderRadius: "0.75rem",
+                          fontSize: "12px",
+                          color: "#f8fafc",
+                        }}
+                      />
+                      <Area type="monotone" dataKey="bookings" stroke="#6366f1" strokeWidth={2} fill="url(#analyticsIndigo)" />
+                      <Area type="monotone" dataKey="revenue" stroke="#a855f7" strokeWidth={2} fill="url(#analyticsViolet)" />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {section === "settings" && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="rounded-2xl border border-white/10 bg-[#111623] p-6 space-y-4">
+                <div>
+                  <h2 className="text-base font-semibold text-white">General Platform Configuration</h2>
+                  <p className="text-xs text-slate-400 mt-0.5">Default settings applied to newly onboarded tenants.</p>
+                </div>
+                <div className="space-y-3 text-xs">
+                  <div className="flex items-center justify-between rounded-xl border border-white/10 bg-[#0B0F19] px-4 py-3">
+                    <span className="text-slate-400">Product Name</span>
+                    <span className="font-medium text-white">HotelFlow</span>
+                  </div>
+                  <div className="flex items-center justify-between rounded-xl border border-white/10 bg-[#0B0F19] px-4 py-3">
+                    <span className="text-slate-400">Default Currency</span>
+                    <span className="font-medium text-white">INR (₹)</span>
+                  </div>
+                  <div className="flex items-center justify-between rounded-xl border border-white/10 bg-[#0B0F19] px-4 py-3">
+                    <span className="text-slate-400">Default Timezone</span>
+                    <span className="font-medium text-white">Asia/Kolkata</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-white/10 bg-[#111623] p-6 space-y-4">
+                <div>
+                  <h2 className="text-base font-semibold text-white">Security &amp; Infrastructure</h2>
+                  <p className="text-xs text-slate-400 mt-0.5">Platform-wide database, webhook, and origin policies.</p>
+                </div>
+                <div className="space-y-3 text-xs">
+                  <div className="flex items-center justify-between rounded-xl border border-white/10 bg-[#0B0F19] px-4 py-3">
+                    <span className="text-slate-400">PostgreSQL Connection</span>
+                    <span className={`font-medium ${dbConnected ? "text-emerald-400" : "text-amber-400"}`}>
+                      {dbConnected ? "Connected" : "Offline (Demo Mode)"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between rounded-xl border border-white/10 bg-[#0B0F19] px-4 py-3">
+                    <span className="text-slate-400">Razorpay Webhook Verification</span>
+                    <span className="font-medium text-emerald-400">HMAC-SHA256 Enforced</span>
+                  </div>
+                  <div className="flex items-center justify-between rounded-xl border border-white/10 bg-[#0B0F19] px-4 py-3">
+                    <span className="text-slate-400">API Health Endpoint</span>
+                    <Link href="/api/v1/health" className="font-medium text-indigo-400 hover:text-indigo-300">
+                      /api/v1/health →
+                    </Link>
+                  </div>
+                </div>
+              </div>
             </div>
           )}
 
@@ -744,7 +868,7 @@ export function AdminClient({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/5">
-                    {auditLogs.map((log) => (
+                    {activeAuditLogs.map((log) => (
                       <tr key={log.id} className="hover:bg-white/[0.02]">
                         <td className="py-3 pr-4 font-medium text-white">{log.action}</td>
                         <td className="py-3 px-4 text-xs text-slate-300">{log.entityType}</td>
