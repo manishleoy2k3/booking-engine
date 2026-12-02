@@ -38,14 +38,6 @@
       "static/chunks/main-app-67d74be1ba0f7989.js",
       "static/chunks/app/_not-found/page-a5c67e81959df477.js"
     ],
-    "/onboarding/page": [
-      "static/chunks/webpack-04d67e51c452a149.js",
-      "static/chunks/fd9d1056-3eee857bde8f3b06.js",
-      "static/chunks/117-29466efefd806f9c.js",
-      "static/chunks/main-app-67d74be1ba0f7989.js",
-      "static/chunks/972-380f0c685af81116.js",
-      "static/chunks/app/onboarding/page-5630f39953f2803b.js"
-    ],
     "/dashboard/[propertySlug]/page": [
       "static/chunks/webpack-04d67e51c452a149.js",
       "static/chunks/fd9d1056-3eee857bde8f3b06.js",
@@ -60,6 +52,14 @@
       "static/chunks/117-29466efefd806f9c.js",
       "static/chunks/main-app-67d74be1ba0f7989.js",
       "static/chunks/app/book/[propertySlug]/page-5303df90790d82c6.js"
+    ],
+    "/onboarding/page": [
+      "static/chunks/webpack-04d67e51c452a149.js",
+      "static/chunks/fd9d1056-3eee857bde8f3b06.js",
+      "static/chunks/117-29466efefd806f9c.js",
+      "static/chunks/main-app-67d74be1ba0f7989.js",
+      "static/chunks/972-380f0c685af81116.js",
+      "static/chunks/app/onboarding/page-5630f39953f2803b.js"
     ],
     "/page": [
       "static/chunks/webpack-04d67e51c452a149.js",
