@@ -11,10 +11,13 @@ import {
   Plus,
   Search,
   ShieldCheck,
-  TrendingUp,
   ExternalLink,
   CheckCircle2,
   AlertCircle,
+  Bell,
+  Menu,
+  X,
+  ArrowUpRight,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -25,14 +28,6 @@ import {
   Tooltip,
   CartesianGrid,
 } from "recharts";
-import { AppShell, type NavItem } from "@/components/layout/AppShell";
-import { PageHeader } from "@/components/ui/PageHeader";
-import { KpiCard } from "@/components/ui/KpiCard";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
-import { Badge, statusToBadgeVariant } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { EmptyState } from "@/components/ui/EmptyState";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
 interface TenantRow {
@@ -61,16 +56,25 @@ interface AuditRow {
   createdAt: string;
 }
 
-type AdminSection = "overview" | "tenants" | "subscriptions" | "audit";
+type AdminSection =
+  | "overview"
+  | "analytics"
+  | "tenants"
+  | "subscriptions"
+  | "audit"
+  | "settings";
 
 // Clearly labelled sample trend data for visualization when time-series endpoint is not yet implemented
-const SAMPLE_BOOKING_TREND = [
-  { month: "Jul", bookings: 120, tenants: 4 },
-  { month: "Aug", bookings: 185, tenants: 6 },
-  { month: "Sep", bookings: 240, tenants: 9 },
-  { month: "Oct", bookings: 310, tenants: 12 },
-  { month: "Nov", bookings: 390, tenants: 15 },
-  { month: "Dec", bookings: 465, tenants: 18 },
+const SAMPLE_REVENUE_TREND = [
+  { month: "Jan", bookings: 42, revenue: 28 },
+  { month: "Feb", bookings: 54, revenue: 36 },
+  { month: "Mar", bookings: 61, revenue: 44 },
+  { month: "Apr", bookings: 58, revenue: 42 },
+  { month: "May", bookings: 74, revenue: 56 },
+  { month: "Jun", bookings: 82, revenue: 64 },
+  { month: "Jul", bookings: 91, revenue: 72 },
+  { month: "Aug", bookings: 96, revenue: 79 },
+  { month: "Sep", bookings: 112, revenue: 94 },
 ];
 
 export function AdminClient({
@@ -85,6 +89,7 @@ export function AdminClient({
   dbConnected: boolean;
 }) {
   const [section, setSection] = useState<AdminSection>("overview");
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [tenants, setTenants] = useState<TenantRow[]>(initialTenants);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
@@ -114,6 +119,7 @@ export function AdminClient({
     () => tenants.reduce((acc, t) => acc + t.properties.length, 0),
     [tenants]
   );
+  const activeRate = tenants.length ? Math.round((activeTenantsCount / tenants.length) * 100) : 0;
 
   async function handleCreateTenant(e: React.FormEvent) {
     e.preventDefault();
@@ -145,273 +151,479 @@ export function AdminClient({
     }
   }
 
-  const navItems: NavItem[] = [
-    {
-      id: "overview",
-      label: "Platform Overview",
-      icon: LayoutDashboard,
-      active: section === "overview",
-      onClick: () => setSection("overview"),
-    },
-    {
-      id: "tenants",
-      label: "Tenants & Hotels",
-      icon: Building2,
-      badge: tenants.length,
-      active: section === "tenants",
-      onClick: () => setSection("tenants"),
-    },
-    {
-      id: "subscriptions",
-      label: "Subscriptions",
-      icon: CreditCard,
-      badge: plans.length,
-      active: section === "subscriptions",
-      onClick: () => setSection("subscriptions"),
-    },
-    {
-      id: "audit",
-      label: "Audit Logs",
-      icon: FileText,
-      badge: auditLogs.length,
-      active: section === "audit",
-      onClick: () => setSection("audit"),
-    },
+  const navItems: Array<{
+    id: AdminSection;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    badge?: number;
+  }> = [
+    { id: "overview", label: "Overview", icon: LayoutDashboard },
+    { id: "analytics", label: "Analytics & Revenue", icon: Activity },
+    { id: "tenants", label: "Tenants & Hotels", icon: Building2, badge: tenants.length },
+    { id: "subscriptions", label: "Plans & Billing", icon: CreditCard, badge: plans.length },
+    { id: "audit", label: "Audit Logs", icon: FileText, badge: auditLogs.length },
+    { id: "settings", label: "Platform Settings", icon: ShieldCheck },
   ];
 
-  return (
-    <AppShell
-      navItems={navItems}
-      contextLabel="Platform Super Admin"
-      contextSublabel={dbConnected ? "PostgreSQL Connected" : "Database Offline"}
-      breadcrumbs={[{ label: "Platform Admin" }, { label: navItems.find((n) => n.id === section)?.label || "Overview" }]}
-      pageTitle="Platform Administration"
-      userRole="Super Admin"
-      userEmail="platform@hotelflow.io"
-      headerActions={
-        <Badge variant={dbConnected ? "success" : "warning"}>
-          {dbConnected ? "DB Connected" : "DB Offline"}
-        </Badge>
-      }
-    >
-      <div className="space-y-6">
-        {message && (
-          <div
-            role="status"
-            className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-sm ${
-              message.type === "ok"
-                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                : "border-rose-200 bg-rose-50 text-rose-800"
-            }`}
-          >
-            {message.type === "ok" ? (
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-            ) : (
-              <AlertCircle className="h-4 w-4 shrink-0" />
-            )}
-            <span>{message.text}</span>
+  const statusPill = (status: string) => {
+    const s = status.toUpperCase();
+    if (["ACTIVE", "CONFIRMED", "PAID"].includes(s)) {
+      return "bg-emerald-500/15 text-emerald-400 border-emerald-500/30";
+    }
+    if (["PENDING", "ONBOARDING", "TRIAL"].includes(s)) {
+      return "bg-amber-500/15 text-amber-400 border-amber-500/30";
+    }
+    return "bg-rose-500/15 text-rose-400 border-rose-500/30";
+  };
+
+  const SidebarContent = () => (
+    <div className="flex h-full flex-col bg-[#0D111D] border-r border-white/10 text-slate-300">
+      <div className="flex h-16 items-center justify-between px-5 border-b border-white/10">
+        <Link href="/" className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 text-white font-bold text-xs shadow-lg shadow-indigo-500/20">
+            HF
           </div>
-        )}
+          <span className="text-base font-semibold tracking-tight text-white">HotelFlow</span>
+        </Link>
+        <button
+          type="button"
+          onClick={() => setMobileOpen(false)}
+          className="md:hidden rounded-lg p-1 text-slate-400 hover:text-white"
+        >
+          <X className="h-5 w-5" />
+        </button>
+      </div>
 
-        {section === "overview" && (
-          <>
-            <PageHeader
-              title="Platform Overview"
-              description="Multi-tenant health, onboarded properties, subscriptions, and platform activity."
-              actions={
-                <Button onClick={() => { setSection("tenants"); setShowCreateForm(true); }}>
-                  <Plus className="h-4 w-4" />
-                  New Tenant
-                </Button>
-              }
-            />
+      <div className="px-4 pt-5 pb-2">
+        <p className="px-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          Platform Control
+        </p>
+      </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <KpiCard
-                label="Total Onboarded Tenants"
-                value={tenants.length}
-                subtitle={`${totalPropertiesCount} properties configured`}
-                icon={Building2}
-              />
-              <KpiCard
-                label="Active Hotels"
-                value={activeTenantsCount}
-                subtitle={`${tenants.length ? Math.round((activeTenantsCount / tenants.length) * 100) : 0}% active rate`}
-                icon={ShieldCheck}
-              />
-              <KpiCard
-                label="Subscription Plans"
-                value={plans.length}
-                subtitle="Configured SaaS tiers"
-                icon={CreditCard}
-              />
-              <KpiCard
-                label="Recent Audit Events"
-                value={auditLogs.length}
-                subtitle="Immutable platform log"
-                icon={Activity}
+      <nav className="flex-1 space-y-1 px-3">
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const active = section === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                setSection(item.id);
+                setMobileOpen(false);
+              }}
+              className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all ${
+                active
+                  ? "bg-white/10 text-white shadow-sm border border-white/10"
+                  : "text-slate-400 hover:bg-white/5 hover:text-slate-200"
+              }`}
+            >
+              <Icon className={`h-4 w-4 ${active ? "text-indigo-400" : ""}`} />
+              <span className="flex-1 text-left">{item.label}</span>
+              {item.badge !== undefined && (
+                <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-slate-300">
+                  {item.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
+
+      <div className="p-4 border-t border-white/10 space-y-2">
+        <Link
+          href="/onboarding"
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-3 py-2.5 text-xs font-semibold text-white hover:bg-indigo-500 transition-colors"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          Onboard New Hotel
+        </Link>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-[#080B12] text-slate-100 flex">
+      {/* Desktop Sidebar */}
+      <aside className="hidden md:block w-64 shrink-0">
+        <div className="sticky top-0 h-screen">
+          <SidebarContent />
+        </div>
+      </aside>
+
+      {/* Mobile Drawer */}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 flex md:hidden">
+          <div className="fixed inset-0 bg-black/70" onClick={() => setMobileOpen(false)} />
+          <aside className="relative z-10 w-72 max-w-[85vw] h-full">
+            <SidebarContent />
+          </aside>
+        </div>
+      )}
+
+      {/* Main Content */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Top Bar */}
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-white/10 bg-[#080B12]/90 px-4 sm:px-6 backdrop-blur">
+          <div className="flex items-center gap-3 flex-1 max-w-md">
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              className="md:hidden rounded-lg p-2 text-slate-400 hover:bg-white/10 hover:text-white"
+              aria-label="Open menu"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
+              <input
+                type="search"
+                placeholder="Search tenants, hotels, or slugs..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="h-9 w-full rounded-lg border border-white/10 bg-[#111623] pl-9 pr-3 text-sm text-slate-200 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
               />
             </div>
+          </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <Card className="lg:col-span-2">
-                <CardHeader className="flex flex-row items-center justify-between">
-                  <div>
-                    <CardTitle>Booking & Tenant Growth</CardTitle>
-                    <CardDescription>
-                      Sample trend visualization (platform time-series API pending)
-                    </CardDescription>
+          <div className="flex items-center gap-3">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
+                dbConnected
+                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                  : "border-amber-500/30 bg-amber-500/10 text-amber-400"
+              }`}
+            >
+              <span className={`h-1.5 w-1.5 rounded-full ${dbConnected ? "bg-emerald-400" : "bg-amber-400"}`} />
+              {dbConnected ? "DB Connected" : "DB Offline"}
+            </span>
+            <button
+              type="button"
+              className="rounded-lg p-2 text-slate-400 hover:bg-white/10 hover:text-white"
+              aria-label="Notifications"
+            >
+              <Bell className="h-4 w-4" />
+            </button>
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-600/30 border border-indigo-500/40 text-xs font-semibold text-indigo-300">
+              SA
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1500px] w-full mx-auto space-y-6">
+          {/* Page Title & Breadcrumb */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-white">
+                Platform &amp; Subscription Dashboard
+              </h1>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Home &gt; Platform Admin &gt; {navItems.find((n) => n.id === section)?.label}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setSection("tenants");
+                setShowCreateForm(true);
+              }}
+              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500 transition-colors self-start sm:self-auto"
+            >
+              <Plus className="h-4 w-4" />
+              New Tenant
+            </button>
+          </div>
+
+          {message && (
+            <div
+              role="status"
+              className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-sm ${
+                message.type === "ok"
+                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                  : "border-rose-500/30 bg-rose-500/10 text-rose-300"
+              }`}
+            >
+              {message.type === "ok" ? (
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+              ) : (
+                <AlertCircle className="h-4 w-4 shrink-0" />
+              )}
+              <span>{message.text}</span>
+            </div>
+          )}
+
+          {section === "overview" && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* Left Summary Column */}
+              <div className="lg:col-span-4 space-y-6">
+                <div className="rounded-2xl border border-white/10 bg-[#111623] p-5 space-y-5">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <p className="text-xs text-slate-400">Onboarded Tenants</p>
+                      <p className="mt-1 text-3xl font-bold text-white tabular-nums">{tenants.length}</p>
+                      <p className="mt-1 text-xs text-slate-400">
+                        {totalPropertiesCount} properties active
+                      </p>
+                    </div>
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-xs font-semibold text-indigo-300">
+                      HF
+                    </span>
                   </div>
-                  <Badge variant="indigo">Sample Data</Badge>
-                </CardHeader>
-                <CardContent>
-                  <div className="h-64 w-full">
+
+                  <div className="space-y-2.5 text-xs">
+                    <div className="flex items-center justify-between rounded-xl border border-white/10 bg-[#0B0F19] px-3.5 py-2.5">
+                      <span className="text-slate-400">ACTIVE</span>
+                      <span className="font-semibold text-indigo-400 tabular-nums">{activeTenantsCount}</span>
+                    </div>
+                    <div className="flex items-center justify-between rounded-xl border border-white/10 bg-[#0B0F19] px-3.5 py-2.5">
+                      <span className="text-slate-400">PLANS</span>
+                      <span className="font-semibold text-indigo-400 tabular-nums">{plans.length}</span>
+                    </div>
+                    <div className="flex items-center justify-between rounded-xl border border-white/10 bg-[#0B0F19] px-3.5 py-2.5">
+                      <span className="text-slate-400">AUDIT</span>
+                      <span className="font-semibold text-indigo-400 tabular-nums">{auditLogs.length}</span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSection("tenants");
+                        setShowCreateForm(true);
+                      }}
+                      className="rounded-xl bg-indigo-600 py-2.5 text-xs font-semibold text-white hover:bg-indigo-500 transition-colors"
+                    >
+                      + Create Tenant
+                    </button>
+                    <Link
+                      href="/onboarding"
+                      className="flex items-center justify-center rounded-xl border border-white/10 bg-[#0B0F19] py-2.5 text-xs font-semibold text-slate-200 hover:bg-white/5 transition-colors"
+                    >
+                      Wizard
+                    </Link>
+                  </div>
+                </div>
+
+                {/* Activation Progress Card */}
+                <div className="rounded-2xl border border-white/10 bg-[#111623] p-5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm font-semibold text-white">Tenant Activation Rate</p>
+                    <span className="text-xs font-semibold text-emerald-400">{activeRate}%</span>
+                  </div>
+                  <p className="text-xs text-slate-400">
+                    {activeTenantsCount} of {tenants.length} tenants currently active
+                  </p>
+                  <div className="h-2 w-full rounded-full bg-white/10 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400"
+                      style={{ width: `${activeRate}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Main Column */}
+              <div className="lg:col-span-8 space-y-6">
+                {/* 4 Top KPI Cards */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                  <div className="rounded-2xl border border-white/10 bg-[#111623] p-4">
+                    <p className="text-xs font-medium text-emerald-400">Active Hotels</p>
+                    <p className="mt-2 text-2xl font-bold text-white tabular-nums">{activeTenantsCount}</p>
+                    <p className="mt-1 text-[11px] text-slate-400">Live tenants</p>
+                  </div>
+                  <div className="rounded-2xl border border-white/10 bg-[#111623] p-4">
+                    <p className="text-xs font-medium text-indigo-400">Properties</p>
+                    <p className="mt-2 text-2xl font-bold text-white tabular-nums">{totalPropertiesCount}</p>
+                    <p className="mt-1 text-[11px] text-slate-400">Configured</p>
+                  </div>
+                  <div className="rounded-2xl border border-white/10 bg-[#111623] p-4">
+                    <p className="text-xs font-medium text-violet-400">SaaS Plans</p>
+                    <p className="mt-2 text-2xl font-bold text-white tabular-nums">{plans.length}</p>
+                    <p className="mt-1 text-[11px] text-slate-400">Active tiers</p>
+                  </div>
+                  <div className="rounded-2xl border border-white/10 bg-[#111623] p-4">
+                    <p className="text-xs font-medium text-amber-400">Audit Events</p>
+                    <p className="mt-2 text-2xl font-bold text-white tabular-nums">{auditLogs.length}</p>
+                    <p className="mt-1 text-[11px] text-slate-400">Immutable log</p>
+                  </div>
+                </div>
+
+                {/* Revenue & Growth Chart */}
+                <div className="rounded-2xl border border-white/10 bg-[#111623] p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-base font-semibold text-white">Platform Growth Trends</h2>
+                      <p className="text-xs text-slate-400">
+                        Sample monthly booking &amp; revenue trajectory (time-series API pending)
+                      </p>
+                    </div>
+                    <span className="rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-1 text-[11px] font-medium text-indigo-300">
+                      Sample Data
+                    </span>
+                  </div>
+                  <div className="h-56 w-full">
                     <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={SAMPLE_BOOKING_TREND} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                      <AreaChart data={SAMPLE_REVENUE_TREND} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
                         <defs>
-                          <linearGradient id="indigoGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.25} />
-                            <stop offset="95%" stopColor="#4f46e5" stopOpacity={0} />
+                          <linearGradient id="darkIndigo" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#6366f1" stopOpacity={0.35} />
+                            <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
+                          </linearGradient>
+                          <linearGradient id="darkViolet" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#a855f7" stopOpacity={0.25} />
+                            <stop offset="95%" stopColor="#a855f7" stopOpacity={0} />
                           </linearGradient>
                         </defs>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                        <XAxis dataKey="month" tick={{ fontSize: 12, fill: "#64748b" }} axisLine={false} tickLine={false} />
-                        <YAxis tick={{ fontSize: 12, fill: "#64748b" }} axisLine={false} tickLine={false} />
+                        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
+                        <XAxis dataKey="month" tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} />
+                        <YAxis tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} />
                         <Tooltip
                           contentStyle={{
+                            backgroundColor: "#0D111D",
+                            borderColor: "rgba(255,255,255,0.1)",
                             borderRadius: "0.75rem",
-                            borderColor: "#e2e8f0",
                             fontSize: "12px",
+                            color: "#f8fafc",
                           }}
                         />
-                        <Area
-                          type="monotone"
-                          dataKey="bookings"
-                          stroke="#4f46e5"
-                          strokeWidth={2}
-                          fillOpacity={1}
-                          fill="url(#indigoGrad)"
-                        />
+                        <Area type="monotone" dataKey="bookings" stroke="#6366f1" strokeWidth={2} fill="url(#darkIndigo)" />
+                        <Area type="monotone" dataKey="revenue" stroke="#a855f7" strokeWidth={2} fill="url(#darkViolet)" />
                       </AreaChart>
                     </ResponsiveContainer>
                   </div>
-                </CardContent>
-              </Card>
+                </div>
 
-              <Card>
-                <CardHeader>
-                  <CardTitle>Recent Platform Activity</CardTitle>
-                  <CardDescription>Latest immutable audit log entries</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  {auditLogs.length === 0 ? (
-                    <EmptyState
-                      icon={Activity}
-                      title="No activity yet"
-                      description="Platform actions will appear here once tenants or properties are created."
-                    />
-                  ) : (
-                    <div className="space-y-3">
-                      {auditLogs.slice(0, 6).map((log) => (
-                        <div
-                          key={log.id}
-                          className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5 last:border-0 last:pb-0"
-                        >
-                          <div className="min-w-0">
-                            <p className="truncate text-xs font-medium text-slate-900">{log.action}</p>
-                            <p className="truncate text-[11px] text-slate-500">
-                              {log.entityType} {log.entityId ? `• ${log.entityId.slice(0, 8)}` : ""}
-                            </p>
-                          </div>
-                          <span className="shrink-0 text-[11px] text-slate-400">
-                            {formatDate(log.createdAt)}
-                          </span>
-                        </div>
-                      ))}
+                {/* Recent Tenants Table */}
+                <div className="rounded-2xl border border-white/10 bg-[#111623] p-5 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h2 className="text-base font-semibold text-white">Recent Tenants</h2>
+                      <p className="text-xs text-slate-400">{tenants.length} onboarded organizations</p>
                     </div>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
-          </>
-        )}
-
-        {section === "tenants" && (
-          <>
-            <PageHeader
-              title="Tenants & Hotels"
-              description="Searchable directory of onboarded hotel tenants and their properties."
-              actions={
-                <Button onClick={() => setShowCreateForm((v) => !v)}>
-                  <Plus className="h-4 w-4" />
-                  {showCreateForm ? "Cancel" : "Create Tenant"}
-                </Button>
-              }
-            />
-
-            {showCreateForm && (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Create New Tenant</CardTitle>
-                  <CardDescription>Provision a new hotel organization in the platform.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <form onSubmit={handleCreateTenant} className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
-                    <Input
-                      label="Tenant / Hotel Group Name"
-                      placeholder="Baidyanatham Hospitality"
-                      value={name}
-                      onChange={(e) => {
-                        setName(e.target.value);
-                        if (!slug) {
-                          setSlug(
-                            e.target.value
-                              .toLowerCase()
-                              .replace(/[^a-z0-9]+/g, "-")
-                              .replace(/^-|-$/g, "")
-                          );
-                        }
-                      }}
-                      required
-                    />
-                    <Input
-                      label="URL Slug"
-                      placeholder="baidyanatham-hospitality"
-                      value={slug}
-                      onChange={(e) => setSlug(e.target.value)}
-                      required
-                    />
-                    <Button type="submit" loading={submitting}>
-                      Create Tenant
-                    </Button>
-                  </form>
-                </CardContent>
-              </Card>
-            )}
-
-            <Card>
-              <CardHeader>
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="relative flex-1 max-w-sm">
-                    <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-                    <input
-                      type="search"
-                      placeholder="Search tenants or properties..."
-                      value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                      className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-                    />
+                    <button
+                      type="button"
+                      onClick={() => setSection("tenants")}
+                      className="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/10"
+                    >
+                      View All
+                    </button>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-white/10 text-slate-400">
+                          <th className="py-2.5 pr-4 font-medium">Tenant</th>
+                          <th className="py-2.5 px-4 font-medium">Properties</th>
+                          <th className="py-2.5 px-4 font-medium">Created</th>
+                          <th className="py-2.5 px-4 font-medium">Status</th>
+                          <th className="py-2.5 pl-4 text-right font-medium">Dashboard</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/5">
+                        {filteredTenants.slice(0, 5).map((t) => (
+                          <tr key={t.id} className="hover:bg-white/[0.02]">
+                            <td className="py-3 pr-4 font-medium text-white">{t.name}</td>
+                            <td className="py-3 px-4 text-slate-400">{t.properties.length}</td>
+                            <td className="py-3 px-4 text-slate-400">{formatDate(t.createdAt)}</td>
+                            <td className="py-3 px-4">
+                              <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${statusPill(t.status)}`}>
+                                {t.status}
+                              </span>
+                            </td>
+                            <td className="py-3 pl-4 text-right">
+                              {t.properties[0] ? (
+                                <Link
+                                  href={`/dashboard/${t.properties[0].slug}`}
+                                  className="inline-flex items-center gap-1 text-indigo-400 hover:text-indigo-300"
+                                >
+                                  Open <ArrowUpRight className="h-3.5 w-3.5" />
+                                </Link>
+                              ) : (
+                                <span className="text-slate-500">—</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {section === "tenants" && (
+            <div className="space-y-6">
+              {showCreateForm && (
+                <div className="rounded-2xl border border-white/10 bg-[#111623] p-5 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-base font-semibold text-white">Create New Tenant</h2>
+                    <button
+                      type="button"
+                      onClick={() => setShowCreateForm(false)}
+                      className="text-xs text-slate-400 hover:text-white"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                  <form onSubmit={handleCreateTenant} className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-medium text-slate-300">Tenant Name</label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="Baidyanatham Hospitality"
+                        value={name}
+                        onChange={(e) => {
+                          setName(e.target.value);
+                          if (!slug) {
+                            setSlug(
+                              e.target.value
+                                .toLowerCase()
+                                .replace(/[^a-z0-9]+/g, "-")
+                                .replace(/^-|-$/g, "")
+                            );
+                          }
+                        }}
+                        className="h-9 w-full rounded-lg border border-white/10 bg-[#0B0F19] px-3 text-sm text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-medium text-slate-300">URL Slug</label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="baidyanatham-hospitality"
+                        value={slug}
+                        onChange={(e) => setSlug(e.target.value)}
+                        className="h-9 w-full rounded-lg border border-white/10 bg-[#0B0F19] px-3 text-sm text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="h-9 rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+                    >
+                      {submitting ? "Creating..." : "Create Tenant"}
+                    </button>
+                  </form>
+                </div>
+              )}
+
+              <div className="rounded-2xl border border-white/10 bg-[#111623] p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="text-base font-semibold text-white">All Tenants &amp; Hotels</h2>
+                  <div className="flex gap-1.5">
                     {["ALL", "ACTIVE", "PENDING", "SUSPENDED"].map((st) => (
                       <button
                         key={st}
                         type="button"
                         onClick={() => setStatusFilter(st)}
-                        className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                        className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
                           statusFilter === st
                             ? "bg-indigo-600 text-white"
-                            : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                            : "bg-white/5 text-slate-400 hover:text-white"
                         }`}
                       >
                         {st === "ALL" ? "All" : st.charAt(0) + st.slice(1).toLowerCase()}
@@ -419,183 +631,134 @@ export function AdminClient({
                     ))}
                   </div>
                 </div>
-              </CardHeader>
-              <CardContent>
-                {filteredTenants.length === 0 ? (
-                  <EmptyState
-                    icon={Building2}
-                    title="No matching tenants"
-                    description="Try adjusting your search or create a new hotel tenant."
-                    action={
-                      <Button variant="outline" onClick={() => { setSearch(""); setStatusFilter("ALL"); }}>
-                        Reset Filters
-                      </Button>
-                    }
-                  />
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-sm">
-                      <thead>
-                        <tr className="border-b border-slate-200 text-xs font-medium text-slate-500">
-                          <th className="py-3 pr-4">Tenant</th>
-                          <th className="py-3 px-4">Status</th>
-                          <th className="py-3 px-4">Properties</th>
-                          <th className="py-3 px-4">Created</th>
-                          <th className="py-3 pl-4 text-right">Actions</th>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-white/10 text-xs text-slate-400">
+                        <th className="py-3 pr-4">Tenant</th>
+                        <th className="py-3 px-4">Status</th>
+                        <th className="py-3 px-4">Properties</th>
+                        <th className="py-3 px-4">Created</th>
+                        <th className="py-3 pl-4 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/5">
+                      {filteredTenants.map((tenant) => (
+                        <tr key={tenant.id} className="hover:bg-white/[0.02]">
+                          <td className="py-3.5 pr-4">
+                            <p className="font-medium text-white">{tenant.name}</p>
+                            <p className="text-xs text-slate-400">{tenant.slug}</p>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusPill(tenant.status)}`}>
+                              {tenant.status}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <div className="flex flex-wrap gap-1.5">
+                              {tenant.properties.map((p) => (
+                                <Link
+                                  key={p.id}
+                                  href={`/dashboard/${p.slug}`}
+                                  className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-xs text-slate-200 hover:border-indigo-400"
+                                >
+                                  {p.name}
+                                  <ExternalLink className="h-3 w-3" />
+                                </Link>
+                              ))}
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4 text-xs text-slate-400">{formatDate(tenant.createdAt)}</td>
+                          <td className="py-3.5 pl-4 text-right text-xs">
+                            {tenant.properties[0] ? (
+                              <Link href={`/dashboard/${tenant.properties[0].slug}`} className="text-indigo-400 hover:text-indigo-300">
+                                Open →
+                              </Link>
+                            ) : (
+                              <Link href="/onboarding" className="text-slate-400 hover:text-white">
+                                Onboard →
+                              </Link>
+                            )}
+                          </td>
                         </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {filteredTenants.map((tenant) => (
-                          <tr key={tenant.id} className="hover:bg-slate-50/70">
-                            <td className="py-3.5 pr-4">
-                              <p className="font-medium text-slate-900">{tenant.name}</p>
-                              <p className="text-xs text-slate-500">{tenant.slug}</p>
-                            </td>
-                            <td className="py-3.5 px-4">
-                              <Badge variant={statusToBadgeVariant(tenant.status)}>
-                                {tenant.status}
-                              </Badge>
-                            </td>
-                            <td className="py-3.5 px-4">
-                              {tenant.properties.length === 0 ? (
-                                <span className="text-xs text-slate-400">No properties</span>
-                              ) : (
-                                <div className="flex flex-wrap gap-1.5">
-                                  {tenant.properties.map((prop) => (
-                                    <Link
-                                      key={prop.id}
-                                      href={`/dashboard/${prop.slug}`}
-                                      className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-xs font-medium text-slate-700 hover:border-indigo-300 hover:text-indigo-600"
-                                    >
-                                      {prop.name}
-                                      <ExternalLink className="h-3 w-3" />
-                                    </Link>
-                                  ))}
-                                </div>
-                              )}
-                            </td>
-                            <td className="py-3.5 px-4 text-xs text-slate-500">
-                              {formatDate(tenant.createdAt)}
-                            </td>
-                            <td className="py-3.5 pl-4 text-right">
-                              {tenant.properties[0] ? (
-                                <Link
-                                  href={`/dashboard/${tenant.properties[0].slug}`}
-                                  className="text-xs font-medium text-indigo-600 hover:text-indigo-700"
-                                >
-                                  Open Dashboard →
-                                </Link>
-                              ) : (
-                                <Link
-                                  href="/onboarding"
-                                  className="text-xs font-medium text-slate-600 hover:text-slate-900"
-                                >
-                                  Onboard →
-                                </Link>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </>
-        )}
-
-        {section === "subscriptions" && (
-          <>
-            <PageHeader
-              title="Subscription Management"
-              description="Configured SaaS plans and limits. Automated billing collection is not yet connected."
-            />
-            {plans.length === 0 ? (
-              <EmptyState
-                icon={CreditCard}
-                title="No subscription plans found"
-                description="Seed the database to populate default SaaS subscription tiers."
-              />
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {plans.map((plan) => (
-                  <Card key={plan.id}>
-                    <CardHeader>
-                      <div className="flex items-center justify-between">
-                        <CardTitle>{plan.name}</CardTitle>
-                        <Badge variant="indigo">{plan.code}</Badge>
-                      </div>
-                      <CardDescription>
-                        {formatCurrency(plan.monthlyPriceMinor)} / month
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-2 text-xs text-slate-600">
-                      <div className="flex justify-between border-b border-slate-100 pb-2">
-                        <span>Max Properties</span>
-                        <span className="font-semibold text-slate-900">{plan.maxProperties}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span>Max Rooms</span>
-                        <span className="font-semibold text-slate-900">{plan.maxRooms}</span>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
-            )}
-          </>
-        )}
+            </div>
+          )}
 
-        {section === "audit" && (
-          <>
-            <PageHeader
-              title="Platform Audit Logs"
-              description="Immutable record of administrative and tenant actions."
-            />
-            <Card>
-              <CardContent className="pt-5">
-                {auditLogs.length === 0 ? (
-                  <EmptyState
-                    icon={FileText}
-                    title="No audit logs recorded"
-                    description="Actions performed across the platform will be logged here."
-                  />
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-sm">
-                      <thead>
-                        <tr className="border-b border-slate-200 text-xs font-medium text-slate-500">
-                          <th className="py-3 pr-4">Action</th>
-                          <th className="py-3 px-4">Resource</th>
-                          <th className="py-3 px-4">Entity ID</th>
-                          <th className="py-3 pl-4 text-right">Timestamp</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {auditLogs.map((log) => (
-                          <tr key={log.id} className="hover:bg-slate-50/70">
-                            <td className="py-3 pr-4 font-medium text-slate-900">{log.action}</td>
-                            <td className="py-3 px-4">
-                              <Badge variant="neutral">{log.entityType}</Badge>
-                            </td>
-                            <td className="py-3 px-4 font-mono text-xs text-slate-500">
-                              {log.entityId || "—"}
-                            </td>
-                            <td className="py-3 pl-4 text-right text-xs text-slate-500">
-                              {formatDate(log.createdAt)}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+          {section === "subscriptions" && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {plans.map((plan) => (
+                <div key={plan.id} className="rounded-2xl border border-white/10 bg-[#111623] p-5 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-base font-semibold text-white">{plan.name}</h3>
+                    <span className="rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-0.5 text-xs font-medium text-indigo-300">
+                      {plan.code}
+                    </span>
                   </div>
-                )}
-              </CardContent>
-            </Card>
-          </>
-        )}
+                  <p className="text-2xl font-bold text-white tabular-nums">
+                    {formatCurrency(plan.monthlyPriceMinor)}
+                    <span className="text-xs font-normal text-slate-400"> / month</span>
+                  </p>
+                  <div className="space-y-2 border-t border-white/10 pt-3 text-xs text-slate-400">
+                    <div className="flex justify-between">
+                      <span>Max Properties</span>
+                      <span className="font-semibold text-white">{plan.maxProperties}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Max Rooms</span>
+                      <span className="font-semibold text-white">{plan.maxRooms}</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {(section === "analytics" || section === "settings") && (
+            <div className="rounded-2xl border border-white/10 bg-[#111623] p-6 space-y-2">
+              <h2 className="text-base font-semibold text-white">
+                {navItems.find((n) => n.id === section)?.label}
+              </h2>
+              <p className="text-xs text-slate-400">
+                {section === "analytics"
+                  ? "Platform-wide revenue and booking analytics will appear here once time-series reporting endpoints are connected."
+                  : "Global platform security, CORS, and webhook configuration settings."}
+              </p>
+            </div>
+          )}
+
+          {section === "audit" && (
+            <div className="rounded-2xl border border-white/10 bg-[#111623] p-5">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-white/10 text-xs text-slate-400">
+                      <th className="py-3 pr-4">Action</th>
+                      <th className="py-3 px-4">Resource</th>
+                      <th className="py-3 px-4">Entity ID</th>
+                      <th className="py-3 pl-4 text-right">Timestamp</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/5">
+                    {auditLogs.map((log) => (
+                      <tr key={log.id} className="hover:bg-white/[0.02]">
+                        <td className="py-3 pr-4 font-medium text-white">{log.action}</td>
+                        <td className="py-3 px-4 text-xs text-slate-300">{log.entityType}</td>
+                        <td className="py-3 px-4 font-mono text-xs text-slate-400">{log.entityId || "—"}</td>
+                        <td className="py-3 pl-4 text-right text-xs text-slate-400">{formatDate(log.createdAt)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </main>
       </div>
-    </AppShell>
+    </div>
   );
 }
