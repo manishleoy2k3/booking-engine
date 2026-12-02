@@ -2,6 +2,21 @@
 
 import { useState } from "react";
 import { useParams } from "next/navigation";
+import {
+  BedDouble,
+  Calendar,
+  CheckCircle2,
+  ShieldCheck,
+  Sparkles,
+  Users,
+  AlertCircle,
+} from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { Card, CardContent } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
+import { Input } from "@/components/ui/Input";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { formatCurrency } from "@/lib/utils";
 
 interface RoomAvailabilityResult {
   roomTypeId: string;
@@ -17,18 +32,36 @@ interface RoomAvailabilityResult {
 export default function HostedBookingPage() {
   const params = useParams<{ propertySlug: string }>();
   const propertySlug = params?.propertySlug ?? "hotel-baidyanatham-inn";
+  const propertyTitle = propertySlug
+    .split("-")
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
 
   const [checkIn, setCheckIn] = useState("2026-12-15");
   const [checkOut, setCheckOut] = useState("2026-12-17");
   const [rooms, setRooms] = useState(1);
   const [loading, setLoading] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
   const [results, setResults] = useState<RoomAvailabilityResult[]>([]);
+  const [selectedRoom, setSelectedRoom] = useState<RoomAvailabilityResult | null>(null);
+  const [guestName, setGuestName] = useState("");
+  const [guestEmail, setGuestEmail] = useState("");
+  const [guestPhone, setGuestPhone] = useState("");
   const [error, setError] = useState<string | null>(null);
+
+  const nights = Math.max(
+    1,
+    Math.round(
+      (new Date(checkOut).getTime() - new Date(checkIn).getTime()) / (1000 * 60 * 60 * 24)
+    ) || 1
+  );
 
   async function handleSearch(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     setError(null);
+    setSelectedRoom(null);
+    setHasSearched(true);
     try {
       const res = await fetch(
         `/api/v1/availability?propertySlug=${encodeURIComponent(propertySlug)}&checkIn=${checkIn}&checkOut=${checkOut}&rooms=${rooms}`
@@ -49,101 +82,220 @@ export default function HostedBookingPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="bg-gradient-to-r from-rose-600 via-pink-600 to-indigo-700 text-white shadow-md">
-        <div className="max-w-4xl mx-auto px-6 py-8 flex items-center justify-between">
+      {/* Guest-facing Hospitality Header */}
+      <header className="bg-[#0B1120] text-white">
+        <div className="mx-auto flex max-w-5xl flex-col sm:flex-row sm:items-center sm:justify-between gap-4 px-4 sm:px-6 py-10">
           <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-rose-100">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-indigo-200">
+              <Sparkles className="h-3.5 w-3.5" />
               Official Direct Booking
-            </span>
-            <h1 className="font-bold text-2xl sm:text-3xl capitalize mt-1">
-              {propertySlug.replaceAll("-", " ")}
+            </div>
+            <h1 className="mt-3 text-2xl sm:text-3xl font-semibold tracking-tight text-white">
+              {propertyTitle}
             </h1>
+            <p className="mt-1 text-sm text-slate-300">
+              Instant confirmation • Transparent pricing • No hidden fees
+            </p>
           </div>
-          <span className="text-xs font-semibold px-3 py-1 rounded-full bg-white/20 text-white border border-white/30">
-            Best Rate Guaranteed
-          </span>
+          <div className="flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs text-slate-200">
+            <ShieldCheck className="h-4 w-4 text-emerald-400" />
+            <span>Best Rate Guaranteed</span>
+          </div>
         </div>
       </header>
 
-      <main className="max-w-4xl mx-auto px-6 -mt-5 pb-12 space-y-6">
-        <form
-          onSubmit={handleSearch}
-          className="bg-white border border-slate-200 rounded-2xl p-6 shadow-lg grid grid-cols-1 sm:grid-cols-4 gap-4 items-end"
-        >
-          <label className="block text-sm">
-            <span className="text-slate-700 font-semibold">Check-in</span>
-            <input
-              type="date"
-              value={checkIn}
-              onChange={(e) => setCheckIn(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:ring-2 focus:ring-rose-500 focus:border-rose-500"
-            />
-          </label>
-          <label className="block text-sm">
-            <span className="text-slate-700 font-semibold">Check-out</span>
-            <input
-              type="date"
-              value={checkOut}
-              onChange={(e) => setCheckOut(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:ring-2 focus:ring-rose-500 focus:border-rose-500"
-            />
-          </label>
-          <label className="block text-sm">
-            <span className="text-slate-700 font-semibold">Rooms</span>
-            <input
-              type="number"
-              min={1}
-              max={10}
-              value={rooms}
-              onChange={(e) => setRooms(Number(e.target.value))}
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:ring-2 focus:ring-rose-500 focus:border-rose-500"
-            />
-          </label>
-          <button
-            type="submit"
-            disabled={loading}
-            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 text-white text-sm font-semibold shadow-sm hover:from-rose-500 hover:to-pink-500 disabled:opacity-50 transition-all"
-          >
-            {loading ? "Searching..." : "Search Rooms"}
-          </button>
-        </form>
+      <main className="mx-auto max-w-5xl px-4 sm:px-6 -mt-6 pb-16 space-y-8">
+        {/* Search Bar */}
+        <Card className="shadow-lg border-slate-200/90">
+          <CardContent className="p-5 sm:p-6">
+            <form
+              onSubmit={handleSearch}
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end"
+            >
+              <Input
+                label="Check-in Date"
+                type="date"
+                value={checkIn}
+                onChange={(e) => setCheckIn(e.target.value)}
+                required
+              />
+              <Input
+                label="Check-out Date"
+                type="date"
+                value={checkOut}
+                onChange={(e) => setCheckOut(e.target.value)}
+                required
+              />
+              <Input
+                label="Rooms"
+                type="number"
+                min={1}
+                max={10}
+                value={rooms}
+                onChange={(e) => setRooms(Math.max(1, Number(e.target.value) || 1))}
+                required
+              />
+              <Button type="submit" size="lg" loading={loading} className="w-full">
+                <Calendar className="h-4 w-4" />
+                Check Availability
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
 
         {error && (
-          <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">
-            {error}
+          <div
+            role="alert"
+            className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+          >
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{error}</span>
           </div>
         )}
 
-        <div className="space-y-4">
-          {results.map((rt) => (
-            <div
-              key={rt.roomTypeId}
-              className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-            >
-              <div>
-                <h3 className="font-bold text-lg text-slate-900">{rt.name}</h3>
-                <p className="text-sm text-slate-500 mt-0.5">
-                  Max {rt.maxAdults} Adults, {rt.maxChildren} Children • {rt.availableRooms} rooms left
-                </p>
-              </div>
-              <div className="text-right">
-                <p className="text-2xl font-bold text-slate-900">
-                  ₹{(rt.baseRateMinor / 100).toLocaleString("en-IN")}
-                  <span className="text-xs font-normal text-slate-500"> / night</span>
-                </p>
-                <span
-                  className={`inline-block mt-1.5 text-xs font-semibold px-3 py-1 rounded-full ${
-                    rt.isAvailable
-                      ? "bg-emerald-100 text-emerald-800"
-                      : "bg-slate-100 text-slate-500"
-                  }`}
-                >
-                  {rt.isAvailable ? "Available" : "Sold Out"}
-                </span>
-              </div>
+        {/* Results */}
+        {!hasSearched ? (
+          <EmptyState
+            icon={BedDouble}
+            title="Select your dates to view available rooms"
+            description="Choose your check-in and check-out dates above to see live room availability and rates."
+          />
+        ) : results.length === 0 && !loading ? (
+          <EmptyState
+            icon={BedDouble}
+            title="No rooms available for these dates"
+            description="Try adjusting your check-in/check-out dates or reducing the number of rooms."
+          />
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+            <div className="lg:col-span-2 space-y-4">
+              {results.map((room) => {
+                const isSelected = selectedRoom?.roomTypeId === room.roomTypeId;
+                return (
+                  <Card
+                    key={room.roomTypeId}
+                    className={`transition-all ${
+                      isSelected ? "ring-2 ring-indigo-600 border-indigo-600" : ""
+                    }`}
+                  >
+                    <CardContent className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-base font-semibold text-slate-900">{room.name}</h3>
+                          <Badge variant={room.isAvailable ? "success" : "danger"}>
+                            {room.isAvailable ? `${room.availableRooms} left` : "Sold Out"}
+                          </Badge>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500">
+                          <span className="inline-flex items-center gap-1">
+                            <Users className="h-3.5 w-3.5" />
+                            Up to {room.maxAdults} Adults, {room.maxChildren} Children
+                          </span>
+                          <span>•</span>
+                          <span>Free cancellation options</span>
+                        </div>
+                      </div>
+
+                      <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 border-t sm:border-t-0 pt-3 sm:pt-0 border-slate-100">
+                        <div className="text-left sm:text-right">
+                          <p className="text-lg font-semibold text-slate-900 tabular-nums">
+                            {formatCurrency(room.baseRateMinor)}
+                          </p>
+                          <p className="text-[11px] text-slate-500">per night • excl. taxes</p>
+                        </div>
+                        <Button
+                          type="button"
+                          variant={isSelected ? "secondary" : "primary"}
+                          size="sm"
+                          disabled={!room.isAvailable}
+                          onClick={() => setSelectedRoom(room)}
+                        >
+                          {isSelected ? "Selected" : "Select Room"}
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
             </div>
-          ))}
-        </div>
+
+            {/* Booking Summary Sidebar */}
+            <Card className="sticky top-6">
+              <CardContent className="p-5 space-y-4">
+                <h3 className="text-sm font-semibold text-slate-900">Reservation Summary</h3>
+                {!selectedRoom ? (
+                  <p className="text-xs text-slate-500">
+                    Select a room category to review pricing and enter guest details.
+                  </p>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="rounded-xl bg-slate-50 p-3 text-xs space-y-1.5 border border-slate-100">
+                      <p className="font-semibold text-slate-900">{selectedRoom.name}</p>
+                      <p className="text-slate-600">
+                        {checkIn} → {checkOut} ({nights} {nights === 1 ? "night" : "nights"})
+                      </p>
+                      <p className="text-slate-600">
+                        {rooms} {rooms === 1 ? "room" : "rooms"}
+                      </p>
+                    </div>
+
+                    <div className="space-y-1.5 text-xs border-b border-slate-100 pb-3">
+                      <div className="flex justify-between text-slate-600">
+                        <span>Room subtotal</span>
+                        <span className="font-medium text-slate-900 tabular-nums">
+                          {formatCurrency(selectedRoom.baseRateMinor * nights * rooms)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-slate-600">
+                        <span>Estimated taxes (12%)</span>
+                        <span className="font-medium text-slate-900 tabular-nums">
+                          {formatCurrency(Math.round(selectedRoom.baseRateMinor * nights * rooms * 0.12))}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-sm font-semibold text-slate-900 pt-1">
+                        <span>Total</span>
+                        <span className="tabular-nums">
+                          {formatCurrency(Math.round(selectedRoom.baseRateMinor * nights * rooms * 1.12))}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="space-y-3">
+                      <Input
+                        label="Guest Full Name"
+                        placeholder="Aarav Sharma"
+                        value={guestName}
+                        onChange={(e) => setGuestName(e.target.value)}
+                      />
+                      <Input
+                        label="Email Address"
+                        type="email"
+                        placeholder="aarav@example.com"
+                        value={guestEmail}
+                        onChange={(e) => setGuestEmail(e.target.value)}
+                      />
+                      <Input
+                        label="Phone Number"
+                        type="tel"
+                        placeholder="+91 98765 43210"
+                        value={guestPhone}
+                        onChange={(e) => setGuestPhone(e.target.value)}
+                      />
+                      <Button
+                        type="button"
+                        className="w-full"
+                        disabled={!guestName.trim() || !guestEmail.trim()}
+                      >
+                        <CheckCircle2 className="h-4 w-4" />
+                        Proceed to Payment
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        )}
       </main>
     </div>
   );

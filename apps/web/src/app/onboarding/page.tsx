@@ -2,12 +2,27 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Building2,
+  Check,
+  CheckCircle2,
+  Globe,
+  Palette,
+  Users,
+  AlertCircle,
+} from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
+import { Input } from "@/components/ui/Input";
+import { Badge } from "@/components/ui/Badge";
 
 const STEPS = [
-  "Hotel Profile",
-  "Branding & Widget",
-  "Domains & Origins",
-  "Team Invitations",
+  { id: 0, title: "Property Info", subtitle: "Basic hotel details", icon: Building2 },
+  { id: 1, title: "Branding & Settings", subtitle: "Theme & contact", icon: Palette },
+  { id: 2, title: "Domains & Widget", subtitle: "Allowed origins", icon: Globe },
+  { id: 3, title: "Review & Launch", subtitle: "Team & confirm", icon: Users },
 ] as const;
 
 export default function OnboardingWizardPage() {
@@ -16,152 +31,318 @@ export default function OnboardingWizardPage() {
   const [slug, setSlug] = useState("");
   const [timezone, setTimezone] = useState("Asia/Kolkata");
   const [currency, setCurrency] = useState("INR");
-  const [primaryColor, setPrimaryColor] = useState("#0f172a");
+  const [contactEmail, setContactEmail] = useState("");
+  const [primaryColor, setPrimaryColor] = useState("#4f46e5");
   const [allowedOrigin, setAllowedOrigin] = useState("");
+  const [inviteEmails, setInviteEmails] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitting, setSubmitting] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; message: string; slug?: string } | null>(null);
+
+  function validateStep(currentStep: number): boolean {
+    const nextErrors: Record<string, string> = {};
+    if (currentStep === 0) {
+      if (!hotelName.trim()) nextErrors.hotelName = "Property name is required.";
+      if (!slug.trim()) nextErrors.slug = "URL slug is required.";
+      else if (!/^[a-z0-9-]+$/.test(slug.trim())) {
+        nextErrors.slug = "Slug may only contain lowercase letters, numbers, and hyphens.";
+      }
+    }
+    if (currentStep === 1 && contactEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) {
+      nextErrors.contactEmail = "Enter a valid email address.";
+    }
+    if (currentStep === 2 && allowedOrigin.trim() && !allowedOrigin.startsWith("http")) {
+      nextErrors.allowedOrigin = "Origin must start with http:// or https://";
+    }
+    setErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  }
+
+  function handleNext() {
+    if (validateStep(step)) {
+      setStep((s) => Math.min(STEPS.length - 1, s + 1));
+    }
+  }
+
+  async function handleSubmit() {
+    if (!validateStep(0) || !validateStep(1) || !validateStep(2)) return;
+    setSubmitting(true);
+    setResult(null);
+    try {
+      const tenantRes = await fetch("/api/v1/tenants", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: hotelName.trim(), slug: slug.trim() }),
+      });
+      const tenantJson = await tenantRes.json();
+      if (!tenantRes.ok) {
+        setResult({
+          ok: false,
+          message: tenantJson.error || "Failed to provision tenant. Please check your details.",
+        });
+        return;
+      }
+      setResult({
+        ok: true,
+        message: `Tenant "${tenantJson.data.name}" provisioned successfully.`,
+        slug: tenantJson.data.slug,
+      });
+    } catch {
+      setResult({ ok: false, message: "Network error while submitting onboarding." });
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="bg-white border-b border-slate-200">
-        <div className="max-w-4xl mx-auto px-6 h-16 flex items-center justify-between">
-          <span className="font-semibold text-lg tracking-tight">Hotel Onboarding Wizard</span>
-          <Link href="/" className="text-sm text-slate-600 hover:text-slate-900">
-            Back to Home
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
+          <Link href="/" className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-xs font-bold text-white">
+              HF
+            </div>
+            <div>
+              <span className="block text-sm font-semibold text-slate-900">HotelFlow</span>
+              <span className="block text-[11px] text-slate-500">Property Onboarding</span>
+            </div>
           </Link>
+          <div className="flex items-center gap-3">
+            <Link href="/admin" className="text-xs font-medium text-slate-600 hover:text-slate-900">
+              Platform Admin
+            </Link>
+            <Link href="/" className="text-xs font-medium text-slate-600 hover:text-slate-900">
+              Exit
+            </Link>
+          </div>
         </div>
       </header>
 
-      <main className="max-w-4xl mx-auto px-6 py-8 space-y-6">
-        <nav aria-label="Onboarding progress" className="grid grid-cols-4 gap-2">
-          {STEPS.map((label, idx) => (
-            <button
-              key={label}
-              type="button"
-              onClick={() => setStep(idx)}
-              className={`p-3 rounded-lg border text-left text-xs font-medium transition-colors ${
-                idx === step
-                  ? "bg-slate-900 text-white border-slate-900"
-                  : "bg-white text-slate-600 border-slate-200 hover:border-slate-300"
-              }`}
-            >
-              <span className="block opacity-70">Step {idx + 1}</span>
-              <span>{label}</span>
-            </button>
-          ))}
+      <main className="mx-auto max-w-4xl px-4 sm:px-6 py-8 space-y-6">
+        {/* Progress Stepper */}
+        <nav aria-label="Onboarding progress" className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {STEPS.map((s) => {
+            const Icon = s.icon;
+            const isCurrent = s.id === step;
+            const isDone = s.id < step;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => s.id < step && setStep(s.id)}
+                className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-all ${
+                  isCurrent
+                    ? "border-indigo-600 bg-indigo-50/60 shadow-sm"
+                    : isDone
+                      ? "border-emerald-200 bg-white hover:border-emerald-300"
+                      : "border-slate-200 bg-white opacity-75"
+                }`}
+              >
+                <span
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-semibold ${
+                    isCurrent
+                      ? "bg-indigo-600 text-white"
+                      : isDone
+                        ? "bg-emerald-100 text-emerald-700"
+                        : "bg-slate-100 text-slate-500"
+                  }`}
+                >
+                  {isDone ? <Check className="h-4 w-4" /> : <Icon className="h-4 w-4" />}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-slate-900">{s.title}</p>
+                  <p className="truncate text-[11px] text-slate-500">{s.subtitle}</p>
+                </div>
+              </button>
+            );
+          })}
         </nav>
 
-        <section className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
-          {step === 0 && (
-            <div className="space-y-4">
-              <h2 className="text-lg font-semibold">Hotel Profile</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <label className="block text-sm">
-                  <span className="text-slate-700 font-medium">Property Name</span>
-                  <input
-                    type="text"
-                    value={hotelName}
-                    onChange={(e) => setHotelName(e.target.value)}
-                    placeholder="Hotel Baidyanatham Inn"
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </label>
-                <label className="block text-sm">
-                  <span className="text-slate-700 font-medium">URL Slug</span>
-                  <input
-                    type="text"
-                    value={slug}
-                    onChange={(e) => setSlug(e.target.value)}
-                    placeholder="hotel-baidyanatham-inn"
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </label>
-                <label className="block text-sm">
-                  <span className="text-slate-700 font-medium">Timezone</span>
-                  <input
-                    type="text"
-                    value={timezone}
-                    onChange={(e) => setTimezone(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </label>
-                <label className="block text-sm">
-                  <span className="text-slate-700 font-medium">Currency</span>
-                  <input
-                    type="text"
-                    value={currency}
-                    onChange={(e) => setCurrency(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </label>
-              </div>
-            </div>
-          )}
-
-          {step === 1 && (
-            <div className="space-y-4">
-              <h2 className="text-lg font-semibold">Branding &amp; Widget Appearance</h2>
-              <label className="block text-sm max-w-xs">
-                <span className="text-slate-700 font-medium">Primary Brand Color</span>
-                <div className="mt-1 flex items-center gap-3">
-                  <input
-                    type="color"
-                    value={primaryColor}
-                    onChange={(e) => setPrimaryColor(e.target.value)}
-                    className="h-9 w-12 rounded border border-slate-300"
-                  />
-                  <span className="text-sm font-mono text-slate-600">{primaryColor}</span>
+        {result && (
+          <div
+            role="status"
+            className={`flex items-start gap-3 rounded-xl border p-4 text-sm ${
+              result.ok
+                ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                : "border-rose-200 bg-rose-50 text-rose-900"
+            }`}
+          >
+            {result.ok ? (
+              <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+            ) : (
+              <AlertCircle className="h-5 w-5 shrink-0 text-rose-600" />
+            )}
+            <div className="flex-1">
+              <p className="font-medium">{result.message}</p>
+              {result.ok && result.slug && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Link
+                    href={`/dashboard/${result.slug}`}
+                    className="inline-flex items-center rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800"
+                  >
+                    Open Hotel Dashboard →
+                  </Link>
+                  <Link
+                    href="/admin"
+                    className="inline-flex items-center rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-50"
+                  >
+                    View in Platform Admin
+                  </Link>
                 </div>
-              </label>
+              )}
             </div>
-          )}
-
-          {step === 2 && (
-            <div className="space-y-4">
-              <h2 className="text-lg font-semibold">Allowed Website Origins</h2>
-              <label className="block text-sm">
-                <span className="text-slate-700 font-medium">Website Origin</span>
-                <input
-                  type="url"
-                  value={allowedOrigin}
-                  onChange={(e) => setAllowedOrigin(e.target.value)}
-                  placeholder="https://www.hotelbaidyanatham.com"
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
-              </label>
-            </div>
-          )}
-
-          {step === 3 && (
-            <div className="space-y-2">
-              <h2 className="text-lg font-semibold">Team Invitations</h2>
-              <p className="text-sm text-slate-600">
-                Invite Property Managers and Receptionists via{" "}
-                <code className="text-xs bg-slate-100 px-1.5 py-0.5 rounded">
-                  POST /api/v1/properties/:id/invitations
-                </code>
-                .
-              </p>
-            </div>
-          )}
-
-          <div className="flex justify-between pt-4 border-t border-slate-100">
-            <button
-              type="button"
-              disabled={step === 0}
-              onClick={() => setStep((s) => Math.max(0, s - 1))}
-              className="px-4 py-2 rounded-lg border border-slate-300 text-sm disabled:opacity-40"
-            >
-              Previous
-            </button>
-            <button
-              type="button"
-              disabled={step === STEPS.length - 1}
-              onClick={() => setStep((s) => Math.min(STEPS.length - 1, s + 1))}
-              className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm disabled:opacity-40"
-            >
-              Next
-            </button>
           </div>
-        </section>
+        )}
+
+        <Card>
+          <CardHeader>
+            <CardTitle>{STEPS[step].title}</CardTitle>
+            <CardDescription>{STEPS[step].subtitle}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            {step === 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Input
+                  label="Property Name"
+                  placeholder="Hotel Baidyanatham Inn"
+                  value={hotelName}
+                  error={errors.hotelName}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setHotelName(val);
+                    if (!slug || slug === hotelName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")) {
+                      setSlug(val.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""));
+                    }
+                  }}
+                />
+                <Input
+                  label="URL Slug"
+                  placeholder="hotel-baidyanatham-inn"
+                  value={slug}
+                  error={errors.slug}
+                  hint="Used for /book/[slug] and /dashboard/[slug]"
+                  onChange={(e) => setSlug(e.target.value.toLowerCase())}
+                />
+                <Input
+                  label="Timezone"
+                  value={timezone}
+                  onChange={(e) => setTimezone(e.target.value)}
+                />
+                <Input
+                  label="Default Currency"
+                  value={currency}
+                  onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+                />
+              </div>
+            )}
+
+            {step === 1 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Input
+                  label="Reservations Contact Email"
+                  type="email"
+                  placeholder="reservations@hotel.com"
+                  value={contactEmail}
+                  error={errors.contactEmail}
+                  onChange={(e) => setContactEmail(e.target.value)}
+                />
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-slate-700">
+                    Brand Primary Color
+                  </label>
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="color"
+                      value={primaryColor}
+                      onChange={(e) => setPrimaryColor(e.target.value)}
+                      className="h-9 w-14 cursor-pointer rounded-lg border border-slate-200 bg-white p-1"
+                    />
+                    <span className="font-mono text-xs text-slate-600">{primaryColor}</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {step === 2 && (
+              <div className="space-y-4">
+                <Input
+                  label="Allowed Widget Origin (CORS)"
+                  placeholder="https://www.yourhotel.com"
+                  value={allowedOrigin}
+                  error={errors.allowedOrigin}
+                  hint="The domain where your embedded booking widget will be hosted."
+                  onChange={(e) => setAllowedOrigin(e.target.value)}
+                />
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">
+                  <p className="font-medium text-slate-900">Hosted Booking Page</p>
+                  <p className="mt-1">
+                    Your property will also receive a dedicated hosted booking URL at{" "}
+                    <code className="rounded bg-white px-1.5 py-0.5 font-mono text-indigo-600">
+                      /book/{slug || "your-hotel-slug"}
+                    </code>
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {step === 3 && (
+              <div className="space-y-5">
+                <Input
+                  label="Invite Team Members (comma-separated emails)"
+                  placeholder="manager@hotel.com, frontdesk@hotel.com"
+                  value={inviteEmails}
+                  onChange={(e) => setInviteEmails(e.target.value)}
+                />
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-slate-900">Onboarding Summary</span>
+                    <Badge variant="indigo">Ready to Provision</Badge>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 pt-1 text-slate-600">
+                    <div>
+                      <span className="text-slate-400">Property:</span>{" "}
+                      <span className="font-medium text-slate-900">{hotelName || "—"}</span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400">Slug:</span>{" "}
+                      <span className="font-mono text-slate-900">{slug || "—"}</span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400">Timezone:</span>{" "}
+                      <span className="text-slate-900">{timezone}</span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400">Currency:</span>{" "}
+                      <span className="text-slate-900">{currency}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between border-t border-slate-100 pt-4">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setStep((s) => Math.max(0, s - 1))}
+                disabled={step === 0 || submitting}
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Back
+              </Button>
+              {step < STEPS.length - 1 ? (
+                <Button type="button" onClick={handleNext}>
+                  Continue
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              ) : (
+                <Button type="button" onClick={handleSubmit} loading={submitting}>
+                  Complete Onboarding
+                </Button>
+              )}
+            </div>
+          </CardContent>
+        </Card>
       </main>
     </div>
   );

@@ -1,0 +1,526 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import {
+  BedDouble,
+  Calendar,
+  CreditCard,
+  DoorOpen,
+  ExternalLink,
+  FileBarChart2,
+  LayoutDashboard,
+  LogIn,
+  LogOut,
+  Percent,
+  Settings,
+  Tag,
+  Users,
+  CalendarCheck,
+} from "lucide-react";
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+} from "recharts";
+import { AppShell, type NavItem } from "@/components/layout/AppShell";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { KpiCard } from "@/components/ui/KpiCard";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
+import { Badge, statusToBadgeVariant } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { formatCurrency, formatDate } from "@/lib/utils";
+
+interface BookingSummary {
+  id: string;
+  bookingReference: string;
+  guestName: string;
+  status: string;
+  checkInDate: string;
+  checkOutDate: string;
+  totalAmountMinor: number;
+  currency: string;
+}
+
+interface RoomTypeSummary {
+  id: string;
+  name: string;
+  slug: string;
+  totalRooms: number;
+  maxAdults: number;
+  maxChildren: number;
+  baseRateMinor: number;
+  isActive: boolean;
+}
+
+interface DashboardProps {
+  propertySlug: string;
+  propertyName: string;
+  totalRooms: number;
+  roomCategoriesCount: number;
+  roomTypes: RoomTypeSummary[];
+  bookings: BookingSummary[];
+  dbConnected: boolean;
+}
+
+const SAMPLE_OCCUPANCY = [
+  { day: "Mon", occupancy: 64 },
+  { day: "Tue", occupancy: 72 },
+  { day: "Wed", occupancy: 78 },
+  { day: "Thu", occupancy: 84 },
+  { day: "Fri", occupancy: 92 },
+  { day: "Sat", occupancy: 96 },
+  { day: "Sun", occupancy: 81 },
+];
+
+export function DashboardClient({
+  propertySlug,
+  propertyName,
+  totalRooms,
+  roomCategoriesCount,
+  roomTypes,
+  bookings,
+  dbConnected,
+}: DashboardProps) {
+  const [activeTab, setActiveTab] = useState("overview");
+  const [resSearch, setResSearch] = useState("");
+  const [resStatus, setResStatus] = useState("ALL");
+
+  const confirmedBookings = bookings.filter((b) => b.status === "CONFIRMED");
+  const totalRevenueMinor = confirmedBookings.reduce((sum, b) => sum + b.totalAmountMinor, 0);
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const arrivalsToday = bookings.filter((b) => b.checkInDate.slice(0, 10) === todayStr);
+  const departuresToday = bookings.filter((b) => b.checkOutDate.slice(0, 10) === todayStr);
+  const occupancyPct = totalRooms > 0 ? Math.min(100, Math.round((confirmedBookings.length / totalRooms) * 100)) : 0;
+
+  const navItems: NavItem[] = [
+    { id: "overview", label: "Dashboard", icon: LayoutDashboard, active: activeTab === "overview", onClick: () => setActiveTab("overview") },
+    { id: "reservations", label: "Reservations", icon: CalendarCheck, badge: bookings.length, active: activeTab === "reservations", onClick: () => setActiveTab("reservations") },
+    { id: "calendar", label: "Availability Calendar", icon: Calendar, active: activeTab === "calendar", onClick: () => setActiveTab("calendar") },
+    { id: "categories", label: "Room Categories", icon: BedDouble, badge: roomCategoriesCount, active: activeTab === "categories", onClick: () => setActiveTab("categories") },
+    { id: "rooms", label: "Physical Rooms", icon: DoorOpen, badge: totalRooms, active: activeTab === "rooms", onClick: () => setActiveTab("rooms") },
+    { id: "rates", label: "Rate Plans", icon: Tag, active: activeTab === "rates", onClick: () => setActiveTab("rates") },
+    { id: "payments", label: "Payments", icon: CreditCard, active: activeTab === "payments", onClick: () => setActiveTab("payments") },
+    { id: "reports", label: "Reports", icon: FileBarChart2, active: activeTab === "reports", onClick: () => setActiveTab("reports") },
+    { id: "team", label: "Team Members", icon: Users, active: activeTab === "team", onClick: () => setActiveTab("team") },
+    { id: "settings", label: "Property Settings", icon: Settings, active: activeTab === "settings", onClick: () => setActiveTab("settings") },
+  ];
+
+  return (
+    <AppShell
+      navItems={navItems}
+      contextLabel={propertyName}
+      contextSublabel={`/${propertySlug}`}
+      breadcrumbs={[{ label: "Property" }, { label: propertyName }, { label: navItems.find((n) => n.id === activeTab)?.label || "Dashboard" }]}
+      pageTitle="Property Operations"
+      userRole="Hotel Manager"
+      userEmail={`desk@${propertySlug}.hotelflow.io`}
+      headerActions={
+        <Link href={`/book/${propertySlug}`}>
+          <Button size="sm">
+            Hosted Booking Page
+            <ExternalLink className="h-3.5 w-3.5" />
+          </Button>
+        </Link>
+      }
+    >
+      <div className="space-y-6">
+        {activeTab === "overview" && (
+          <>
+        <PageHeader
+          title="Property Overview"
+          description="Live arrivals, departures, occupancy, and reservation activity."
+          actions={
+            <div className="flex flex-wrap gap-2">
+              <Link href={`/book/${propertySlug}`}>
+                <Button variant="outline" size="sm">New Booking</Button>
+              </Link>
+              <Button variant="outline" size="sm" onClick={() => setActiveTab("categories")}>
+                Manage Rooms
+              </Button>
+              <Button size="sm" onClick={() => setActiveTab("rates")}>
+                Update Rates
+              </Button>
+            </div>
+          }
+        />
+
+        {/* KPI Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+          <KpiCard label="Today's Arrivals" value={arrivalsToday.length} icon={LogIn} />
+          <KpiCard label="Today's Departures" value={departuresToday.length} icon={LogOut} />
+          <KpiCard label="Confirmed Bookings" value={confirmedBookings.length} icon={CalendarCheck} />
+          <KpiCard label="Available Rooms" value={totalRooms} subtitle={`${roomCategoriesCount} categories`} icon={BedDouble} />
+          <KpiCard label="Occupancy" value={`${occupancyPct}%`} icon={Percent} />
+          <KpiCard
+            label="Booking Revenue"
+            value={formatCurrency(totalRevenueMinor)}
+            subtitle={dbConnected ? "From confirmed bookings" : "DB offline"}
+            icon={CreditCard}
+          />
+        </div>
+
+        {/* Operational Charts & Lists */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <Card className="lg:col-span-2">
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle>Weekly Occupancy Trend</CardTitle>
+                <CardDescription>Sample 7-day occupancy distribution</CardDescription>
+              </div>
+              <Badge variant="indigo">Sample Data</Badge>
+            </CardHeader>
+            <CardContent>
+              <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={SAMPLE_OCCUPANCY} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                    <XAxis dataKey="day" tick={{ fontSize: 12, fill: "#64748b" }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fontSize: 12, fill: "#64748b" }} axisLine={false} tickLine={false} unit="%" />
+                    <Tooltip
+                      contentStyle={{
+                        borderRadius: "0.75rem",
+                        borderColor: "#e2e8f0",
+                        fontSize: "12px",
+                      }}
+                    />
+                    <Bar dataKey="occupancy" fill="#4f46e5" radius={[6, 6, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Today&apos;s Front Desk</CardTitle>
+              <CardDescription>Arrivals and departures scheduled today</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Arrivals ({arrivalsToday.length})
+                </p>
+                {arrivalsToday.length === 0 ? (
+                  <p className="mt-1.5 text-xs text-slate-500">No arrivals scheduled for today.</p>
+                ) : (
+                  <ul className="mt-2 space-y-2">
+                    {arrivalsToday.slice(0, 3).map((b) => (
+                      <li key={b.id} className="flex items-center justify-between text-xs">
+                        <span className="font-medium text-slate-900">{b.guestName}</span>
+                        <Badge variant={statusToBadgeVariant(b.status)}>{b.status}</Badge>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <div className="border-t border-slate-100 pt-3">
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Departures ({departuresToday.length})
+                </p>
+                {departuresToday.length === 0 ? (
+                  <p className="mt-1.5 text-xs text-slate-500">No departures scheduled for today.</p>
+                ) : (
+                  <ul className="mt-2 space-y-2">
+                    {departuresToday.slice(0, 3).map((b) => (
+                      <li key={b.id} className="flex items-center justify-between text-xs">
+                        <span className="font-medium text-slate-900">{b.guestName}</span>
+                        <Badge variant="neutral">Check-out</Badge>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Recent Reservations */}
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <div>
+              <CardTitle>Recent Reservations</CardTitle>
+              <CardDescription>Latest bookings for {propertyName}</CardDescription>
+            </div>
+            <Badge variant="neutral">{bookings.length} total</Badge>
+          </CardHeader>
+          <CardContent>
+            {bookings.length === 0 ? (
+              <EmptyState
+                icon={CalendarCheck}
+                title="No reservations yet"
+                description="Share your hosted booking page to start receiving direct reservations."
+                action={
+                  <Link href={`/book/${propertySlug}`}>
+                    <Button size="sm">Open Booking Page</Button>
+                  </Link>
+                }
+              />
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-xs font-medium text-slate-500">
+                      <th className="py-3 pr-4">Reference</th>
+                      <th className="py-3 px-4">Guest</th>
+                      <th className="py-3 px-4">Check-in</th>
+                      <th className="py-3 px-4">Check-out</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 pl-4 text-right">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {bookings.slice(0, 10).map((b) => (
+                      <tr key={b.id} className="hover:bg-slate-50/70">
+                        <td className="py-3 pr-4 font-mono text-xs font-medium text-slate-900">
+                          {b.bookingReference}
+                        </td>
+                        <td className="py-3 px-4 font-medium text-slate-900">{b.guestName}</td>
+                        <td className="py-3 px-4 text-xs text-slate-600">{formatDate(b.checkInDate)}</td>
+                        <td className="py-3 px-4 text-xs text-slate-600">{formatDate(b.checkOutDate)}</td>
+                        <td className="py-3 px-4">
+                          <Badge variant={statusToBadgeVariant(b.status)}>{b.status}</Badge>
+                        </td>
+                        <td className="py-3 pl-4 text-right font-medium tabular-nums text-slate-900">
+                          {formatCurrency(b.totalAmountMinor, b.currency)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+          </>
+        )}
+
+        {activeTab === "reservations" && (
+          <>
+            <PageHeader
+              title="Reservations"
+              description="Search, filter, and inspect guest reservations for this property."
+              actions={
+                <Link href={`/book/${propertySlug}`}>
+                  <Button size="sm">New Booking</Button>
+                </Link>
+              }
+            />
+            <Card>
+              <CardHeader>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <input
+                    type="search"
+                    placeholder="Search by guest name or booking reference..."
+                    value={resSearch}
+                    onChange={(e) => setResSearch(e.target.value)}
+                    className="h-9 w-full sm:max-w-sm rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  />
+                  <div className="flex flex-wrap gap-1.5">
+                    {["ALL", "CONFIRMED", "PENDING", "CANCELLED"].map((st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => setResStatus(st)}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                          resStatus === st
+                            ? "bg-indigo-600 text-white"
+                            : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                        }`}
+                      >
+                        {st === "ALL" ? "All" : st.charAt(0) + st.slice(1).toLowerCase()}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent>
+                {bookings.filter((b) => {
+                  const q = resSearch.trim().toLowerCase();
+                  const matchQ = !q || b.guestName.toLowerCase().includes(q) || b.bookingReference.toLowerCase().includes(q);
+                  const matchS = resStatus === "ALL" || b.status.toUpperCase() === resStatus;
+                  return matchQ && matchS;
+                }).length === 0 ? (
+                  <EmptyState
+                    icon={CalendarCheck}
+                    title="No matching reservations"
+                    description="Adjust your search or status filter, or create a new booking."
+                  />
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-sm">
+                      <thead>
+                        <tr className="border-b border-slate-200 text-xs font-medium text-slate-500">
+                          <th className="py-3 pr-4">Reference</th>
+                          <th className="py-3 px-4">Guest</th>
+                          <th className="py-3 px-4">Check-in</th>
+                          <th className="py-3 px-4">Check-out</th>
+                          <th className="py-3 px-4">Status</th>
+                          <th className="py-3 pl-4 text-right">Amount</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {bookings
+                          .filter((b) => {
+                            const q = resSearch.trim().toLowerCase();
+                            const matchQ = !q || b.guestName.toLowerCase().includes(q) || b.bookingReference.toLowerCase().includes(q);
+                            const matchS = resStatus === "ALL" || b.status.toUpperCase() === resStatus;
+                            return matchQ && matchS;
+                          })
+                          .map((b) => (
+                            <tr key={b.id} className="hover:bg-slate-50/70">
+                              <td className="py-3 pr-4 font-mono text-xs font-medium text-slate-900">{b.bookingReference}</td>
+                              <td className="py-3 px-4 font-medium text-slate-900">{b.guestName}</td>
+                              <td className="py-3 px-4 text-xs text-slate-600">{formatDate(b.checkInDate)}</td>
+                              <td className="py-3 px-4 text-xs text-slate-600">{formatDate(b.checkOutDate)}</td>
+                              <td className="py-3 px-4">
+                                <Badge variant={statusToBadgeVariant(b.status)}>{b.status}</Badge>
+                              </td>
+                              <td className="py-3 pl-4 text-right font-medium tabular-nums text-slate-900">
+                                {formatCurrency(b.totalAmountMinor, b.currency)}
+                              </td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </>
+        )}
+
+        {activeTab === "calendar" && (
+          <>
+            <PageHeader
+              title="Availability Calendar"
+              description="7-day room-category inventory overview."
+            />
+            <Card>
+              <CardContent className="pt-5">
+                {roomTypes.length === 0 ? (
+                  <EmptyState
+                    icon={Calendar}
+                    title="No room categories configured"
+                    description="Add room categories to view daily inventory and availability."
+                  />
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-slate-200 text-slate-500">
+                          <th className="py-2.5 pr-4 font-medium">Room Category</th>
+                          {Array.from({ length: 7 }).map((_, i) => {
+                            const d = new Date();
+                            d.setDate(d.getDate() + i);
+                            return (
+                              <th key={i} className="py-2.5 px-2 text-center font-medium">
+                                {d.toLocaleDateString("en-IN", { day: "2-digit", month: "short" })}
+                              </th>
+                            );
+                          })}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {roomTypes.map((rt) => (
+                          <tr key={rt.id}>
+                            <td className="py-3 pr-4 font-medium text-slate-900">{rt.name}</td>
+                            {Array.from({ length: 7 }).map((_, i) => (
+                              <td key={i} className="py-3 px-2 text-center">
+                                <span className="inline-flex rounded-md bg-emerald-50 px-2 py-1 font-medium text-emerald-700 border border-emerald-200">
+                                  {rt.totalRooms} avail
+                                </span>
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </>
+        )}
+
+        {activeTab === "categories" && (
+          <>
+            <PageHeader
+              title="Room Categories"
+              description="Sellable room types, base rates, and occupancy limits."
+            />
+            {roomTypes.length === 0 ? (
+              <EmptyState
+                icon={BedDouble}
+                title="No room categories found"
+                description="Room categories configured for this property will appear here."
+              />
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {roomTypes.map((rt) => (
+                  <Card key={rt.id}>
+                    <CardHeader>
+                      <div className="flex items-center justify-between">
+                        <CardTitle>{rt.name}</CardTitle>
+                        <Badge variant={rt.isActive ? "success" : "neutral"}>
+                          {rt.isActive ? "Active" : "Inactive"}
+                        </Badge>
+                      </div>
+                      <CardDescription>Slug: {rt.slug}</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-2 text-xs text-slate-600">
+                      <div className="flex justify-between">
+                        <span>Total Units</span>
+                        <span className="font-semibold text-slate-900">{rt.totalRooms}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Max Occupancy</span>
+                        <span className="font-semibold text-slate-900">
+                          {rt.maxAdults} Adults, {rt.maxChildren} Children
+                        </span>
+                      </div>
+                      <div className="flex justify-between border-t border-slate-100 pt-2">
+                        <span>Base Rate</span>
+                        <span className="font-semibold text-indigo-600">
+                          {formatCurrency(rt.baseRateMinor)} / night
+                        </span>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+
+        {["rooms", "rates", "payments", "reports", "team", "settings"].includes(activeTab) && (
+          <>
+            <PageHeader
+              title={navItems.find((n) => n.id === activeTab)?.label || "Module"}
+              description="Operational management module for this property."
+            />
+            <Card>
+              <CardContent className="pt-6">
+                <EmptyState
+                  icon={Settings}
+                  title={`${navItems.find((n) => n.id === activeTab)?.label} Workspace`}
+                  description="This operational module is connected to your property context. Use the Hosted Booking Page or Onboarding Wizard to test live reservations."
+                  action={
+                    <Link href={`/book/${propertySlug}`}>
+                      <Button size="sm">Open Hosted Booking Page</Button>
+                    </Link>
+                  }
+                />
+              </CardContent>
+            </Card>
+          </>
+        )}
+      </div>
+    </AppShell>
+  );
+}
