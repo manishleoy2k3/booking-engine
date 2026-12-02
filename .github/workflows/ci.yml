@@ -9,9 +9,6 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: apps/web
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,6 +17,10 @@ jobs:
           cache: "npm"
       - run: npm ci
       - run: npx prisma generate
+        working-directory: apps/web
       - run: npm run typecheck
+        working-directory: apps/web
       - run: npm run test
+        working-directory: apps/web
       - run: npm run build
+        working-directory: apps/web
