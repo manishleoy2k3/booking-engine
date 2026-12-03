@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getSessionContext } from "@/lib/auth/session";
+import { prisma } from "@/lib/db";
 import {
   ArrowRight,
   Building2,
@@ -13,7 +16,6 @@ import {
   Sparkles,
 } from "lucide-react";
 import { BrandLogo } from "@/components/ui/BrandLogo";
-import { ApiHealthBadge } from "@/components/landing/ApiHealthBadge";
 
 const WORKSPACES = [
   {
@@ -89,7 +91,24 @@ const PREVIEW_OCCUPANCY = [
   { day: "Sun", pct: 85 },
 ];
 
-export default function HomePage() {
+export default async function HomePage() {
+  const { actor, memberships } = await getSessionContext();
+
+  if (actor?.isSuperAdmin) {
+    redirect("/admin");
+  }
+
+  if (actor && memberships.length > 0) {
+    const activeMembership = memberships.find((m) => m.status === "ACTIVE") ?? memberships[0];
+    const property = await prisma.property.findFirst({
+      where: { tenantId: activeMembership.tenantId },
+      select: { slug: true },
+    });
+    if (property) {
+      redirect(`/dashboard/${property.slug}`);
+    }
+  }
+
   return (
     <div className="min-h-screen bg-[#FAFAFA] text-slate-900 flex flex-col">
       {/* Slim Navigation Bar */}
@@ -137,10 +156,6 @@ export default function HomePage() {
                   >
                     Explore Platform
                   </a>
-                </div>
-
-                <div className="sm:hidden pt-1">
-                  <ApiHealthBadge compact />
                 </div>
               </div>
 
@@ -320,16 +335,10 @@ export default function HomePage() {
       {/* Footer */}
       <footer className="border-t border-slate-200/80 bg-[#FAFAFA]">
         <div className="mx-auto flex max-w-6xl flex-col sm:flex-row items-start sm:items-center justify-between gap-4 px-4 sm:px-6 py-6">
-          <div className="flex items-center gap-3">
-            <BrandLogo />
-            <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-mono text-slate-500">
-              v1.0.0
-            </span>
-          </div>
+          <BrandLogo />
 
-          <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500">
-            <ApiHealthBadge compact />
-            <span>© {new Date().getFullYear()} HotelFlow. All rights reserved.</span>
+          <div className="text-xs text-slate-500">
+            © {new Date().getFullYear()} HotelFlow. All rights reserved.
           </div>
         </div>
       </footer>
