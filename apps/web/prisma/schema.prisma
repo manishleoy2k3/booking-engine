@@ -76,6 +76,7 @@ model Property {
   websiteUrl   String?        @map("website_url")
   logoUrl      String?        @map("logo_url")
   primaryColor String         @default("#0f172a") @map("primary_color")
+  upiId        String?        @map("upi_id")
   status       PropertyStatus @default(ONBOARDING)
   createdAt    DateTime       @default(now()) @map("created_at")
   updatedAt    DateTime       @updatedAt @map("updated_at")

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import {
   BedDouble,
@@ -55,7 +55,21 @@ export default function HostedBookingPage() {
   const [submittingBooking, setSubmittingBooking] = useState(false);
   const [bookingRef, setBookingRef] = useState<string | null>(null);
   const [upiQrDataUrl, setUpiQrDataUrl] = useState<string | null>(null);
-  const [upiId] = useState("hotelbaidyanatham@upi");
+  const [upiId, setUpiId] = useState("hotelbaidyanatham@upi");
+
+  useEffect(() => {
+    if (!propertySlug) return;
+    fetch(`/api/v1/widget/config?propertySlug=${encodeURIComponent(propertySlug)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (json?.data?.upiId) {
+          setUpiId(json.data.upiId);
+        }
+      })
+      .catch(() => {
+        // Keep fallback UPI ID if config endpoint is unavailable
+      });
+  }, [propertySlug]);
   const [utrNumber, setUtrNumber] = useState("");
   const [submittingUtr, setSubmittingUtr] = useState(false);
   const [paymentSubmitted, setPaymentSubmitted] = useState(false);
@@ -94,36 +108,62 @@ export default function HostedBookingPage() {
 
   async function handleProceedToPayment() {
     if (!selectedRoom) return;
+    const trimmedName = guestName.trim();
+    const trimmedEmail = guestEmail.trim();
+    if (trimmedName.length < 2) {
+      setError("Please enter your full name (at least 2 characters).");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+
     setSubmittingBooking(true);
     setError(null);
     try {
       const totalMinor = Math.round(selectedRoom.baseRateMinor * nights * rooms * 1.12);
       const totalInr = (totalMinor / 100).toFixed(2);
-      const res = await fetch("/api/v1/bookings", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          propertySlug,
-          roomTypeId: selectedRoom.roomTypeId,
-          ratePlanId: selectedRoom.roomTypeId,
-          checkIn,
-          checkOut,
-          rooms,
-          adults: rooms * 2,
-          children: 0,
-          guestName: guestName.trim(),
-          guestEmail: guestEmail.trim(),
-          guestPhone: guestPhone.trim() || "+91 9999999999",
-          idempotencyKey: `bk_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`,
-          source: "WIDGET",
-        }),
-      });
-      const json = await res.json();
-      const ref = json.data?.reference ?? `HB-${Date.now().toString().slice(-6)}`;
-      if (!res.ok && res.status !== 201) {
-        setError(json.error ?? "Could not create booking. Please try again.");
-        return;
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        selectedRoom.roomTypeId
+      );
+
+      let ref = `HB-${Date.now().toString().slice(-6)}`;
+      if (isUuid) {
+        const res = await fetch("/api/v1/bookings", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            propertySlug,
+            roomTypeId: selectedRoom.roomTypeId,
+            ratePlanId: selectedRoom.roomTypeId,
+            checkIn,
+            checkOut,
+            rooms,
+            adults: rooms * 2,
+            children: 0,
+            guestName: trimmedName,
+            guestEmail: trimmedEmail,
+            guestPhone: guestPhone.trim() || "+91 9999999999",
+            idempotencyKey: `bk_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`,
+            source: "WIDGET",
+          }),
+        });
+        const json = await res.json();
+        if (!res.ok && res.status !== 201) {
+          const fieldErrors = json.details?.fieldErrors as Record<string, string[]> | undefined;
+          const firstFieldError = fieldErrors
+            ? Object.entries(fieldErrors)
+                .filter(([, msgs]) => msgs && msgs.length > 0)
+                .map(([field, msgs]) => `${field}: ${msgs[0]}`)
+                .join(", ")
+            : "";
+          setError(firstFieldError ? `${json.error ?? "Validation failed"} (${firstFieldError})` : (json.error ?? "Could not create booking. Please try again."));
+          return;
+        }
+        ref = json.data?.reference ?? ref;
       }
+
       setBookingRef(ref);
       const upiUrl = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(propertyTitle)}&am=${totalInr}&cu=INR&tn=${encodeURIComponent(ref)}`;
       setUpiQrDataUrl(`https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(upiUrl)}`);

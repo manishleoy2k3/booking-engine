@@ -60,8 +60,10 @@ interface RoomTypeSummary {
 }
 
 interface DashboardProps {
+  propertyId: string | null;
   propertySlug: string;
   propertyName: string;
+  initialUpiId: string;
   totalRooms: number;
   roomCategoriesCount: number;
   roomTypes: RoomTypeSummary[];
@@ -80,8 +82,10 @@ const SAMPLE_OCCUPANCY = [
 ];
 
 export function DashboardClient({
+  propertyId,
   propertySlug,
   propertyName,
+  initialUpiId,
   totalRooms,
   roomCategoriesCount,
   roomTypes,
@@ -92,6 +96,38 @@ export function DashboardClient({
   const [resSearch, setResSearch] = useState("");
   const [resStatus, setResStatus] = useState("ALL");
   const [useDemo, setUseDemo] = useState(bookings.length === 0 && roomTypes.length === 0);
+  const [upiId, setUpiId] = useState(initialUpiId);
+  const [savingUpi, setSavingUpi] = useState(false);
+  const [upiMessage, setUpiMessage] = useState<{ type: "success" | "error"; text: string } | null>(
+    null
+  );
+
+  async function handleSaveUpi(e: React.FormEvent) {
+    e.preventDefault();
+    if (!propertyId) {
+      setUpiMessage({ type: "error", text: "Property record not found in database." });
+      return;
+    }
+    setSavingUpi(true);
+    setUpiMessage(null);
+    try {
+      const res = await fetch(`/api/v1/properties/${propertyId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ upiId: upiId.trim() || null }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setUpiMessage({ type: "error", text: json.error ?? "Failed to update UPI ID." });
+        return;
+      }
+      setUpiMessage({ type: "success", text: "Hotel UPI ID saved successfully." });
+    } catch {
+      setUpiMessage({ type: "error", text: "Network error while saving UPI ID." });
+    } finally {
+      setSavingUpi(false);
+    }
+  }
 
   const activeBookings = useDemo && bookings.length === 0 ? DEMO_BOOKINGS : bookings;
   const activeRoomTypes = useDemo && roomTypes.length === 0 ? DEMO_ROOM_TYPES : roomTypes;
@@ -552,7 +588,60 @@ export function DashboardClient({
           </>
         )}
 
-        {["rooms", "rates", "payments", "reports", "team", "settings"].includes(activeTab) && (
+        {(activeTab === "payments" || activeTab === "settings") && (
+          <>
+            <PageHeader
+              title={activeTab === "payments" ? "Payments & UPI" : "Property Settings"}
+              description="Configure your hotel's live UPI ID for direct guest QR code payments."
+            />
+            <Card>
+              <CardHeader>
+                <CardTitle>Hotel UPI Payment Settings</CardTitle>
+                <CardDescription>
+                  Guests scanning the QR code on your booking page will pay directly to this UPI ID.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={handleSaveUpi} className="max-w-md space-y-4">
+                  <div className="space-y-1.5">
+                    <label htmlFor="hotel-upi-id" className="block text-sm font-medium text-slate-700">
+                      Merchant / Hotel UPI ID
+                    </label>
+                    <input
+                      id="hotel-upi-id"
+                      type="text"
+                      value={upiId}
+                      onChange={(e) => setUpiId(e.target.value)}
+                      placeholder="e.g. yourhotel@okicici"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                    />
+                  </div>
+                  {upiMessage && (
+                    <p
+                      className={`text-sm font-medium ${
+                        upiMessage.type === "success" ? "text-emerald-600" : "text-rose-600"
+                      }`}
+                    >
+                      {upiMessage.text}
+                    </p>
+                  )}
+                  <div className="flex items-center gap-3">
+                    <Button type="submit" size="sm" disabled={savingUpi}>
+                      {savingUpi ? "Saving..." : "Save UPI ID"}
+                    </Button>
+                    <Link href={`/book/${propertySlug}`}>
+                      <Button type="button" variant="outline" size="sm">
+                        Test Booking Page
+                      </Button>
+                    </Link>
+                  </div>
+                </form>
+              </CardContent>
+            </Card>
+          </>
+        )}
+
+        {["rooms", "rates", "reports", "team"].includes(activeTab) && (
           <>
             <PageHeader
               title={navItems.find((n) => n.id === activeTab)?.label || "Module"}

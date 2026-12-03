@@ -10,6 +10,13 @@ const UpdatePropertySchema = z.object({
   phone: z.string().min(5).max(30).optional(),
   websiteUrl: z.string().url().optional(),
   primaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  upiId: z
+    .string()
+    .trim()
+    .regex(/^[\w.\-_]+@[\w.-]+$/, "Invalid UPI ID format (e.g. hotel@okicici)")
+    .max(100)
+    .nullable()
+    .optional(),
   status: z.enum(["ONBOARDING", "ACTIVE", "INACTIVE", "SUSPENDED"]).optional(),
 });
 
