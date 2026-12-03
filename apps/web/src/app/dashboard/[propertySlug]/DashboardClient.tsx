@@ -102,7 +102,26 @@ export function DashboardClient({
   const activeCategoriesCount =
     useDemo && roomCategoriesCount === 0 ? DEMO_ROOM_TYPES.length : roomCategoriesCount;
 
-  const confirmedBookings = activeBookings.filter((b) => b.status === "CONFIRMED");
+  const [verifyingId, setVerifyingId] = useState<string | null>(null);
+  const [verifiedIds, setVerifiedIds] = useState<Record<string, boolean>>({});
+
+  async function handleVerifyUpi(bookingId: string) {
+    setVerifyingId(bookingId);
+    try {
+      const res = await fetch("/api/v1/payments/upi-manual/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bookingId }),
+      });
+      if (res.ok) {
+        setVerifiedIds((prev) => ({ ...prev, [bookingId]: true }));
+      }
+    } finally {
+      setVerifyingId(null);
+    }
+  }
+
+  const confirmedBookings = activeBookings.filter((b) => b.status === "CONFIRMED" || verifiedIds[b.id]);
   const totalRevenueMinor = confirmedBookings.reduce((sum, b) => sum + b.totalAmountMinor, 0);
   const todayStr = new Date().toISOString().slice(0, 10);
   const arrivalsToday = activeBookings.filter((b) => b.checkInDate.slice(0, 10) === todayStr);
@@ -400,7 +419,21 @@ export function DashboardClient({
                               <td className="py-3 px-4 text-xs text-slate-600">{formatDate(b.checkInDate)}</td>
                               <td className="py-3 px-4 text-xs text-slate-600">{formatDate(b.checkOutDate)}</td>
                               <td className="py-3 px-4">
-                                <Badge variant={statusToBadgeVariant(b.status)}>{b.status}</Badge>
+                                <div className="flex items-center gap-2">
+                                  <Badge variant={statusToBadgeVariant(verifiedIds[b.id] ? "CONFIRMED" : b.status)}>
+                                    {verifiedIds[b.id] ? "CONFIRMED" : b.status}
+                                  </Badge>
+                                  {b.status === "PENDING_PAYMENT" && !verifiedIds[b.id] && (
+                                    <button
+                                      type="button"
+                                      disabled={verifyingId === b.id}
+                                      onClick={() => handleVerifyUpi(b.id)}
+                                      className="rounded-md bg-emerald-600 px-2 py-1 text-[11px] font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+                                    >
+                                      {verifyingId === b.id ? "Verifying..." : "Verify UPI"}
+                                    </button>
+                                  )}
+                                </div>
                               </td>
                               <td className="py-3 pl-4 text-right font-medium tabular-nums text-slate-900">
                                 {formatCurrency(b.totalAmountMinor, b.currency)}

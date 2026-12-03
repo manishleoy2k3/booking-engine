@@ -6,6 +6,8 @@ import {
   BedDouble,
   Calendar,
   CheckCircle2,
+  Copy,
+  QrCode,
   ShieldCheck,
   Sparkles,
   Users,
@@ -50,6 +52,15 @@ export default function HostedBookingPage() {
   const [guestPhone, setGuestPhone] = useState("");
   const [error, setError] = useState<string | null>(null);
 
+  const [submittingBooking, setSubmittingBooking] = useState(false);
+  const [bookingRef, setBookingRef] = useState<string | null>(null);
+  const [upiQrDataUrl, setUpiQrDataUrl] = useState<string | null>(null);
+  const [upiId] = useState("hotelbaidyanatham@upi");
+  const [utrNumber, setUtrNumber] = useState("");
+  const [submittingUtr, setSubmittingUtr] = useState(false);
+  const [paymentSubmitted, setPaymentSubmitted] = useState(false);
+  const [copiedUpi, setCopiedUpi] = useState(false);
+
   const nights = Math.max(
     1,
     Math.round(
@@ -78,6 +89,75 @@ export default function HostedBookingPage() {
       setError("Network error while checking availability");
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleProceedToPayment() {
+    if (!selectedRoom) return;
+    setSubmittingBooking(true);
+    setError(null);
+    try {
+      const totalMinor = Math.round(selectedRoom.baseRateMinor * nights * rooms * 1.12);
+      const totalInr = (totalMinor / 100).toFixed(2);
+      const res = await fetch("/api/v1/bookings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          propertySlug,
+          roomTypeId: selectedRoom.roomTypeId,
+          ratePlanId: selectedRoom.roomTypeId,
+          checkIn,
+          checkOut,
+          rooms,
+          adults: rooms * 2,
+          children: 0,
+          guestName: guestName.trim(),
+          guestEmail: guestEmail.trim(),
+          guestPhone: guestPhone.trim() || "+91 9999999999",
+          idempotencyKey: `bk_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`,
+          source: "WIDGET",
+        }),
+      });
+      const json = await res.json();
+      const ref = json.data?.reference ?? `HB-${Date.now().toString().slice(-6)}`;
+      if (!res.ok && res.status !== 201) {
+        setError(json.error ?? "Could not create booking. Please try again.");
+        return;
+      }
+      setBookingRef(ref);
+      const upiUrl = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(propertyTitle)}&am=${totalInr}&cu=INR&tn=${encodeURIComponent(ref)}`;
+      setUpiQrDataUrl(`https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(upiUrl)}`);
+    } catch {
+      setError("Network error while creating booking.");
+    } finally {
+      setSubmittingBooking(false);
+    }
+  }
+
+  async function handleSubmitUtr(e: React.FormEvent) {
+    e.preventDefault();
+    if (!bookingRef || !utrNumber.trim()) return;
+    setSubmittingUtr(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/v1/payments/upi-manual", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          bookingReference: bookingRef,
+          utrNumber: utrNumber.trim(),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error ?? "Failed to submit UTR");
+        return;
+      }
+      setPaymentSubmitted(true);
+    } catch {
+      setError("Network error while submitting UTR.");
+    } finally {
+      setSubmittingUtr(false);
     }
   }
 
@@ -288,36 +368,97 @@ export default function HostedBookingPage() {
                       </div>
                     </div>
 
-                    <div className="space-y-3">
-                      <Input
-                        label="Guest Full Name"
-                        placeholder="Aarav Sharma"
-                        value={guestName}
-                        onChange={(e) => setGuestName(e.target.value)}
-                      />
-                      <Input
-                        label="Email Address"
-                        type="email"
-                        placeholder="aarav@example.com"
-                        value={guestEmail}
-                        onChange={(e) => setGuestEmail(e.target.value)}
-                      />
-                      <Input
-                        label="Phone Number"
-                        type="tel"
-                        placeholder="+91 98765 43210"
-                        value={guestPhone}
-                        onChange={(e) => setGuestPhone(e.target.value)}
-                      />
-                      <Button
-                        type="button"
-                        className="w-full"
-                        disabled={!guestName.trim() || !guestEmail.trim()}
-                      >
-                        <CheckCircle2 className="h-4 w-4" />
-                        Proceed to Payment
-                      </Button>
-                    </div>
+                    {paymentSubmitted ? (
+                      <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 space-y-2 text-xs text-emerald-900">
+                        <div className="flex items-center gap-2 font-semibold text-sm">
+                          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                          Payment Submitted for Verification
+                        </div>
+                        <p>
+                          Booking Reference: <span className="font-mono font-semibold">{bookingRef}</span>
+                        </p>
+                        <p>
+                          UTR: <span className="font-mono font-semibold">{utrNumber}</span>
+                        </p>
+                        <p className="text-emerald-700">
+                          Hotel staff will verify your UPI payment and confirm your reservation shortly.
+                        </p>
+                      </div>
+                    ) : upiQrDataUrl && bookingRef ? (
+                      <form onSubmit={handleSubmitUtr} className="space-y-3 border-t border-slate-100 pt-3">
+                        <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+                          <QrCode className="h-4 w-4 text-indigo-600" />
+                          Scan & Pay via UPI
+                        </div>
+                        <div className="flex flex-col items-center rounded-xl border border-slate-200 bg-white p-3">
+                          <img src={upiQrDataUrl} alt="UPI Payment QR Code" className="h-44 w-44" />
+                          <p className="mt-2 text-[11px] text-slate-500">
+                            Ref: <span className="font-mono font-semibold text-slate-800">{bookingRef}</span>
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard?.writeText(upiId);
+                              setCopiedUpi(true);
+                              setTimeout(() => setCopiedUpi(false), 2000);
+                            }}
+                            className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 hover:underline"
+                          >
+                            <Copy className="h-3 w-3" />
+                            {copiedUpi ? "Copied!" : `Copy UPI ID: ${upiId}`}
+                          </button>
+                        </div>
+                        <Input
+                          label="UPI Transaction / UTR ID"
+                          placeholder="e.g. 432198765432"
+                          value={utrNumber}
+                          onChange={(e) => setUtrNumber(e.target.value)}
+                          required
+                        />
+                        <Button
+                          type="submit"
+                          className="w-full"
+                          loading={submittingUtr}
+                          disabled={utrNumber.trim().length < 6}
+                        >
+                          <CheckCircle2 className="h-4 w-4" />
+                          I have paid — Submit UTR
+                        </Button>
+                      </form>
+                    ) : (
+                      <div className="space-y-3">
+                        <Input
+                          label="Guest Full Name"
+                          placeholder="Aarav Sharma"
+                          value={guestName}
+                          onChange={(e) => setGuestName(e.target.value)}
+                        />
+                        <Input
+                          label="Email Address"
+                          type="email"
+                          placeholder="aarav@example.com"
+                          value={guestEmail}
+                          onChange={(e) => setGuestEmail(e.target.value)}
+                        />
+                        <Input
+                          label="Phone Number"
+                          type="tel"
+                          placeholder="+91 98765 43210"
+                          value={guestPhone}
+                          onChange={(e) => setGuestPhone(e.target.value)}
+                        />
+                        <Button
+                          type="button"
+                          className="w-full"
+                          loading={submittingBooking}
+                          onClick={handleProceedToPayment}
+                          disabled={!guestName.trim() || !guestEmail.trim()}
+                        >
+                          <QrCode className="h-4 w-4" />
+                          Proceed to UPI Payment
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 )}
               </CardContent>
