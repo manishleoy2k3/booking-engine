@@ -168,7 +168,15 @@ export default function HostedBookingPage() {
         const raw = json?.data?.roomTypes ?? json?.roomTypes ?? json?.data;
         const list = Array.isArray(raw) ? raw : [];
         setResults(list);
-        setSelectedRoom(list[0] ?? null);
+        setSelectedRoom(list.find((r: RoomAvailabilityResult) => r.isAvailable) ?? null);
+        if (list.length > 0 && list.every((r: RoomAvailabilityResult) => !r.isAvailable)) {
+          const maxAvail = Math.max(...list.map((r: RoomAvailabilityResult) => r.availableRooms));
+          setError(
+            maxAvail > 0
+              ? `Only ${maxAvail} ${maxAvail === 1 ? "room is" : "rooms are"} available for the selected dates. Please reduce the number of rooms.`
+              : "No rooms are available for the selected dates."
+          );
+        }
       }
     } catch {
       setResults([]);
@@ -447,7 +455,11 @@ export default function HostedBookingPage() {
                           />
                           <div className="absolute top-3 left-3">
                             <Badge variant={room.isAvailable ? "success" : "danger"}>
-                              {room.isAvailable ? `${room.availableRooms} Left` : "Sold Out"}
+                              {room.isAvailable
+                                ? `${room.availableRooms} Left`
+                                : room.availableRooms > 0
+                                  ? `Only ${room.availableRooms} ${room.availableRooms === 1 ? "Room" : "Rooms"} Available`
+                                  : "Sold Out"}
                             </Badge>
                           </div>
                         </div>

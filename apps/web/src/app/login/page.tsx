@@ -55,7 +55,12 @@ function LoginForm() {
         setError(json.error || "Invalid credentials.");
         return;
       }
-      const target = nextUrl && nextUrl.startsWith("/") ? nextUrl : json.data.redirectTo;
+      const isNextCompatible =
+        nextUrl &&
+        nextUrl.startsWith("/") &&
+        !(role === "hotel_manager" && nextUrl.startsWith("/admin")) &&
+        !(role === "platform_admin" && nextUrl.startsWith("/dashboard"));
+      const target = isNextCompatible ? nextUrl : json.data.redirectTo;
       router.push(target);
       router.refresh();
     } catch {
