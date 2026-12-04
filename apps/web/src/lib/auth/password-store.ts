@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { prisma } from "@/lib/db";
 
 interface PasswordStore {
   hotelPasswords: Map<string, string>; // propertySlug -> password
@@ -36,17 +37,69 @@ export function setPlatformAdminPassword(newPassword: string): void {
   getStore().platformAdminPassword = newPassword;
 }
 
-export function getHotelManagerPassword(propertySlug: string): string {
-  const store = getStore();
-  return (
-    store.hotelPasswords.get(propertySlug.toLowerCase()) ||
-    process.env.HOTEL_ADMIN_DEFAULT_PASSWORD ||
-    "Hotel@123456"
-  );
+function hashPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const derived = crypto.scryptSync(password, salt, 64).toString("hex");
+  return `${salt}:${derived}`;
 }
 
-export function setHotelManagerPassword(propertySlug: string, newPassword: string): void {
-  getStore().hotelPasswords.set(propertySlug.toLowerCase(), newPassword);
+function verifyPasswordHash(password: string, storedHash: string): boolean {
+  const [salt, keyHex] = storedHash.split(":");
+  if (!salt || !keyHex) return false;
+  const keyBuf = Buffer.from(keyHex, "hex");
+  const derived = crypto.scryptSync(password, salt, 64);
+  if (keyBuf.length !== derived.length) return false;
+  return crypto.timingSafeEqual(keyBuf, derived);
+}
+
+export async function verifyHotelManagerPassword(
+  propertySlug: string,
+  password: string
+): Promise<boolean> {
+  const slug = propertySlug.toLowerCase();
+  const latest = await prisma.auditLog.findFirst({
+    where: {
+      action: "AUTH_PASSWORD_SET",
+      entityType: "HOTEL_MANAGER",
+      entityId: slug,
+    },
+    orderBy: { createdAt: "desc" },
+    select: { metadata: true },
+  });
+
+  const storedHash =
+    latest?.metadata &&
+    typeof latest.metadata === "object" &&
+    "passwordHash" in latest.metadata &&
+    typeof (latest.metadata as { passwordHash?: unknown }).passwordHash === "string"
+      ? (latest.metadata as { passwordHash: string }).passwordHash
+      : null;
+
+  if (storedHash) {
+    return verifyPasswordHash(password, storedHash);
+  }
+
+  const fallback =
+    getStore().hotelPasswords.get(slug) ||
+    process.env.HOTEL_ADMIN_DEFAULT_PASSWORD ||
+    "Hotel@123456";
+  return password === fallback;
+}
+
+export async function setHotelManagerPassword(
+  propertySlug: string,
+  newPassword: string
+): Promise<void> {
+  const slug = propertySlug.toLowerCase();
+  getStore().hotelPasswords.set(slug, newPassword);
+  await prisma.auditLog.create({
+    data: {
+      action: "AUTH_PASSWORD_SET",
+      entityType: "HOTEL_MANAGER",
+      entityId: slug,
+      metadata: { passwordHash: hashPassword(newPassword) },
+    },
+  });
 }
 
 export function getHotelManagerEmail(propertySlug: string): string {

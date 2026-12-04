@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Property not found." }, { status: 404 });
     }
 
-    setHotelManagerPassword(property.slug, parsed.data.newPassword);
+    await setHotelManagerPassword(property.slug, parsed.data.newPassword);
     revokeUserSessions(`manager-${property.id}`);
 
     return NextResponse.json({

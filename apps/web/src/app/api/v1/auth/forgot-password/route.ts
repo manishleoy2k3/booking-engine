@@ -68,7 +68,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    setHotelManagerPassword(property.slug, newPassword);
+    await setHotelManagerPassword(property.slug, newPassword);
     return NextResponse.json({
       data: { message: `Password reset for ${property.slug}. You can now sign in.` },
     });

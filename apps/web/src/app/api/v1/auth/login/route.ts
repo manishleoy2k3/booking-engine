@@ -4,8 +4,8 @@ import { prisma } from "@/lib/db";
 import { SESSION_COOKIE_NAME, signSessionToken } from "@/lib/auth/session";
 import {
   getHotelManagerEmail,
-  getHotelManagerPassword,
   getPlatformAdminCredentials,
+  verifyHotelManagerPassword,
 } from "@/lib/auth/password-store";
 
 const LoginSchema = z.object({
@@ -86,9 +86,9 @@ export async function POST(req: NextRequest) {
     }
 
     const expectedEmail = getHotelManagerEmail(property.slug);
-    const hotelPassword = getHotelManagerPassword(property.slug);
+    const isPasswordValid = await verifyHotelManagerPassword(property.slug, password);
 
-    if (normalizedEmail !== expectedEmail || password !== hotelPassword) {
+    if (normalizedEmail !== expectedEmail || !isPasswordValid) {
       return NextResponse.json(
         { error: "Invalid Hotel Manager email or password." },
         { status: 401 }
