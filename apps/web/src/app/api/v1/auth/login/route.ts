@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
 
     if (!targetSlug) {
       return NextResponse.json(
-        { error: "Please enter your Hotel Property Slug (e.g. from onboarding)." },
+        { error: "Please enter your Hotel Property Id (e.g. from onboarding)." },
         { status: 400 }
       );
     }
@@ -79,7 +79,7 @@ export async function POST(req: NextRequest) {
 
     if (!property) {
       return NextResponse.json(
-        { error: "No hotel found with that property slug." },
+        { error: "No hotel found with that property id." },
         { status: 401 }
       );
     }

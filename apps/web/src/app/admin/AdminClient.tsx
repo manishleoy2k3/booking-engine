@@ -161,6 +161,63 @@ export function AdminClient({
     }
   }
 
+  async function handleEditTenant(tenant: TenantRow) {
+    const newName = window.prompt("Update hotel/tenant name:", tenant.name);
+    if (!newName || !newName.trim()) return;
+    const newStatus = window.prompt(
+      "Update status (ACTIVE, PENDING, or SUSPENDED):",
+      tenant.status === "TRIAL" ? "ACTIVE" : tenant.status
+    );
+    if (!newStatus) return;
+    const normalizedStatus = newStatus.trim().toUpperCase();
+    if (!["ACTIVE", "PENDING", "SUSPENDED"].includes(normalizedStatus)) {
+      setMessage({ type: "err", text: "Status must be ACTIVE, PENDING, or SUSPENDED (no TRIAL)." });
+      return;
+    }
+    try {
+      const res = await fetch(`/api/v1/tenants/${tenant.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: newName.trim(), status: normalizedStatus }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setMessage({ type: "err", text: json.error || "Failed to update hotel." });
+        return;
+      }
+      setCustomTenants((prev) =>
+        prev.map((t) =>
+          t.id === tenant.id
+            ? { ...t, name: json.data.name, status: json.data.status }
+            : t
+        )
+      );
+      setMessage({ type: "ok", text: `Updated "${json.data.name}".` });
+    } catch {
+      setMessage({ type: "err", text: "Network error while updating hotel." });
+    }
+  }
+
+  async function handleDeleteTenant(tenant: TenantRow) {
+    if (!window.confirm(`Delete "${tenant.name}" and all its properties? This cannot be undone.`)) {
+      return;
+    }
+    try {
+      const res = await fetch(`/api/v1/tenants/${tenant.id}`, {
+        method: "DELETE",
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setMessage({ type: "err", text: json.error || "Failed to delete hotel." });
+        return;
+      }
+      setCustomTenants((prev) => prev.filter((t) => t.id !== tenant.id));
+      setMessage({ type: "ok", text: `Deleted "${tenant.name}".` });
+    } catch {
+      setMessage({ type: "err", text: "Network error while deleting hotel." });
+    }
+  }
+
   const filteredTenants = useMemo(() => {
     return tenants.filter((t) => {
       const matchesSearch =
@@ -659,7 +716,7 @@ export function AdminClient({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <label className="block text-xs font-medium text-slate-300">URL Slug</label>
+                      <label className="block text-xs font-medium text-slate-300">Property Id</label>
                       <input
                         type="text"
                         required
@@ -747,15 +804,31 @@ export function AdminClient({
                           </td>
                           <td className="py-3.5 px-4 text-xs text-slate-400">{formatDate(tenant.createdAt)}</td>
                           <td className="py-3.5 pl-4 text-right text-xs">
-                            {tenant.properties[0] ? (
-                              <Link href={`/dashboard/${tenant.properties[0].slug}`} className="text-indigo-400 hover:text-indigo-300">
-                                Open →
-                              </Link>
-                            ) : (
-                              <Link href="/onboarding" className="text-slate-400 hover:text-white">
-                                Onboard →
-                              </Link>
-                            )}
+                            <div className="inline-flex items-center gap-2">
+                              {tenant.properties[0] ? (
+                                <Link href={`/dashboard/${tenant.properties[0].slug}`} className="text-indigo-400 hover:text-indigo-300">
+                                  Open →
+                                </Link>
+                              ) : (
+                                <Link href="/onboarding" className="text-slate-400 hover:text-white">
+                                  Onboard →
+                                </Link>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => handleEditTenant(tenant)}
+                                className="rounded border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] text-slate-200 hover:bg-white/10"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteTenant(tenant)}
+                                className="rounded border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[11px] text-rose-300 hover:bg-rose-500/20"
+                              >
+                                Delete
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       ))}

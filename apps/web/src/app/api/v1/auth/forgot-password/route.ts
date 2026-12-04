@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
 
     if (!property || normalizedEmail !== `desk@${property.slug}.hotelflow.io`) {
       return NextResponse.json(
-        { error: "No Hotel Manager account found matching that property slug and email." },
+        { error: "No Hotel Manager account found matching that property id and email." },
         { status: 404 }
       );
     }

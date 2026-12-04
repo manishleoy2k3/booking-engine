@@ -166,7 +166,7 @@ function LoginForm() {
             </CardTitle>
             <CardDescription>
               {role === "hotel_manager"
-                ? "Enter your hotel property slug, manager email, and password."
+                ? "Enter your hotel property id, manager email, and password."
                 : "Enter your Platform Super Admin credentials."}
             </CardDescription>
           </CardHeader>
@@ -176,7 +176,7 @@ function LoginForm() {
                 {role === "hotel_manager" && (
                   <div className="space-y-1">
                     <label className="block text-xs font-medium text-slate-700">
-                      Property Slug
+                      Property Id
                     </label>
                     <input
                       type="text"

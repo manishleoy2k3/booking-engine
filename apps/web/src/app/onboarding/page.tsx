@@ -230,7 +230,7 @@ export default function OnboardingWizardPage() {
                 required
               />
               <Input
-                label="URL Slug"
+                label="Property Id"
                 placeholder="hotel-baidyanatham-inn"
                 value={slug}
                 error={errors.slug}
