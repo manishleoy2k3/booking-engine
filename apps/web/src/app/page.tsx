@@ -5,48 +5,15 @@ import { prisma } from "@/lib/db";
 import {
   ArrowRight,
   Building2,
-  CalendarCheck,
   CreditCard,
   Globe,
   Layers,
-  LayoutDashboard,
   Lock,
   PlugZap,
-  ShieldCheck,
   Sparkles,
 } from "lucide-react";
 import { BrandLogo } from "@/components/ui/BrandLogo";
-
-const WORKSPACES = [
-  {
-    title: "Platform Admin",
-    description: "Manage tenants, subscriptions, platform settings and audit logs.",
-    href: "/login?role=platform_admin&next=/admin",
-    tag: "Super Admin",
-    icon: ShieldCheck,
-  },
-  {
-    title: "Hotel Admin",
-    description: "Manage reservations, room inventory, availability, payments and hotel operations.",
-    href: "/login?role=hotel_manager",
-    tag: "Operations",
-    icon: LayoutDashboard,
-  },
-  {
-    title: "Hotel Onboarding",
-    description: "Configure property profile, branding, domains and team access.",
-    href: "/onboarding",
-    tag: "Setup Wizard",
-    icon: Building2,
-  },
-  {
-    title: "Guest Booking Engine",
-    description: "Preview the guest-facing booking experience and direct reservation flow.",
-    href: "/book/hotel-baidyanatham-inn",
-    tag: "Direct Booking",
-    icon: CalendarCheck,
-  },
-] as const;
+import { LandingLoginDropdown } from "@/components/layout/LandingLoginDropdown";
 
 const CAPABILITIES = [
   {
@@ -123,31 +90,19 @@ export default async function HomePage() {
 
           <nav aria-label="Primary" className="flex items-center gap-2 sm:gap-3">
             <a
-              href="#workspaces"
-              className="hidden md:inline-flex items-center rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100/80 hover:text-slate-900"
-            >
-              Workspaces
-            </a>
-            <a
               href="#capabilities"
               className="hidden md:inline-flex items-center rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100/80 hover:text-slate-900"
             >
               Capabilities
             </a>
             <Link
-              href="/admin"
+              href="/onboarding"
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-700 shadow-2xs transition-colors hover:border-indigo-200 hover:bg-indigo-50/60 hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
             >
-              <LayoutDashboard className="h-3.5 w-3.5 text-indigo-600" />
-              <span>Hotel Login</span>
+              <Building2 className="h-3.5 w-3.5 text-indigo-600" />
+              <span>Hotel Onboarding</span>
             </Link>
-            <Link
-              href="/admin"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs sm:text-sm font-medium text-white shadow-2xs transition-colors hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-            >
-              <ShieldCheck className="h-3.5 w-3.5" />
-              <span>Admin Login</span>
-            </Link>
+            <LandingLoginDropdown />
           </nav>
         </div>
       </header>
@@ -290,68 +245,6 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* Workspace Selection */}
-        <section
-          id="workspaces"
-          className="relative overflow-hidden bg-gradient-to-b from-slate-100 via-indigo-50/60 to-slate-100"
-        >
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-100"
-            style={{ backgroundImage: "url('/images/workspaces-bg.jpg')" }}
-          />
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-b from-slate-950/35 via-slate-950/15 to-slate-950/30"
-          />
-          <div className="relative mx-auto max-w-6xl px-4 sm:px-6 py-14 sm:py-16">
-            <div className="max-w-2xl mb-8">
-              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white drop-shadow-sm">
-                Workspaces
-              </h2>
-              <p className="mt-2 text-base sm:text-lg text-white/95 drop-shadow-xs">
-                Select an application workspace to manage platform tenants, hotel operations, onboarding, or guest bookings.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {WORKSPACES.map((ws) => {
-                const Icon = ws.icon;
-                return (
-                  <Link
-                    key={ws.href}
-                    href={ws.href}
-                    className="group flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white/90 backdrop-blur-sm p-5 shadow-xs transition-all hover:border-indigo-300 hover:bg-white hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-                  >
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-indigo-100 bg-indigo-50/70 text-indigo-600 transition-colors group-hover:border-indigo-200 group-hover:bg-indigo-100/80">
-                          <Icon className="h-4.5 w-4.5" />
-                        </div>
-                        <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                          {ws.tag}
-                        </span>
-                      </div>
-                      <div>
-                        <h3 className="text-base font-semibold text-slate-900 group-hover:text-indigo-600 transition-colors">
-                          {ws.title}
-                        </h3>
-                        <p className="mt-1 text-sm text-slate-600 leading-relaxed">
-                          {ws.description}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="mt-4 flex items-center gap-1.5 text-xs font-medium text-indigo-600">
-                      <span>Open workspace</span>
-                      <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-
         {/* Product Capabilities */}
         <section
           id="capabilities"
@@ -431,16 +324,19 @@ export default async function HomePage() {
               </h3>
               <ul className="space-y-2 text-sm">
                 <li>
-                  <Link href="/admin" className="text-slate-300 hover:text-white transition-colors">
-                    Admin Login
+                  <Link
+                    href="/login?role=platform_admin&next=/admin"
+                    className="text-slate-300 hover:text-white transition-colors"
+                  >
+                    Platform Admin
                   </Link>
                 </li>
                 <li>
                   <Link
-                    href="/admin"
+                    href="/login?role=hotel_manager"
                     className="text-slate-300 hover:text-white transition-colors"
                   >
-                    Hotel Login
+                    Hotel Admin
                   </Link>
                 </li>
                 <li>
@@ -453,7 +349,7 @@ export default async function HomePage() {
                     href="/book/hotel-baidyanatham-inn"
                     className="text-slate-300 hover:text-white transition-colors"
                   >
-                    Guest Booking Engine
+                    Demo Login (Guest Booking)
                   </Link>
                 </li>
               </ul>
@@ -465,14 +361,14 @@ export default async function HomePage() {
               </h3>
               <ul className="space-y-2 text-sm">
                 <li>
-                  <a href="#workspaces" className="text-slate-300 hover:text-white transition-colors">
-                    Workspaces
-                  </a>
-                </li>
-                <li>
                   <a href="#capabilities" className="text-slate-300 hover:text-white transition-colors">
                     Capabilities
                   </a>
+                </li>
+                <li>
+                  <Link href="/onboarding" className="text-slate-300 hover:text-white transition-colors">
+                    Hotel Onboarding
+                  </Link>
                 </li>
               </ul>
             </div>
