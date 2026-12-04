@@ -758,11 +758,11 @@ export function DashboardClient({
                       <label className="block text-xs font-medium text-slate-600">Total Rooms</label>
                       <input
                         type="number"
-                        min={1}
+                        min={0}
                         max={500}
                         required
                         value={newRoomTotal}
-                        onChange={(e) => setNewRoomTotal(Number(e.target.value) || 1)}
+                        onChange={(e) => setNewRoomTotal(Math.max(0, Number(e.target.value) || 0))}
                         className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
                       />
                     </div>
@@ -770,10 +770,10 @@ export function DashboardClient({
                       <label className="block text-xs font-medium text-slate-600">Price / Night (₹)</label>
                       <input
                         type="number"
-                        min={100}
+                        min={1}
                         required
                         value={newRoomRateInr}
-                        onChange={(e) => setNewRoomRateInr(Number(e.target.value) || 100)}
+                        onChange={(e) => setNewRoomRateInr(Math.max(1, Number(e.target.value) || 1))}
                         className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
                       />
                     </div>
@@ -855,13 +855,13 @@ export function DashboardClient({
                             <label className="block font-medium text-slate-600">Total Rooms</label>
                             <input
                               type="number"
-                              min={1}
+                              min={0}
                               max={500}
                               value={draft.totalRooms}
                               onChange={(e) =>
                                 setRoomEdits((prev) => ({
                                   ...prev,
-                                  [rt.id]: { ...draft, totalRooms: Number(e.target.value) || 1 },
+                                  [rt.id]: { ...draft, totalRooms: Math.max(0, Number(e.target.value) || 0) },
                                 }))
                               }
                               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
@@ -871,7 +871,7 @@ export function DashboardClient({
                             <label className="block font-medium text-slate-600">Price / Night (₹)</label>
                             <input
                               type="number"
-                              min={100}
+                              min={1}
                               value={draft.baseRateInr}
                               onChange={(e) =>
                                 setRoomEdits((prev) => ({
@@ -1085,13 +1085,13 @@ export function DashboardClient({
                             </label>
                             <input
                               type="number"
-                              min={1}
+                              min={0}
                               max={500}
                               value={draft.totalRooms}
                               onChange={(e) =>
                                 setRoomEdits((prev) => ({
                                   ...prev,
-                                  [rt.id]: { ...draft, totalRooms: Number(e.target.value) || 1 },
+                                  [rt.id]: { ...draft, totalRooms: Math.max(0, Number(e.target.value) || 0) },
                                 }))
                               }
                               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
@@ -1103,7 +1103,7 @@ export function DashboardClient({
                             </label>
                             <input
                               type="number"
-                              min={100}
+                              min={1}
                               value={draft.baseRateInr}
                               onChange={(e) =>
                                 setRoomEdits((prev) => ({

@@ -9,7 +9,7 @@ const CreateRoomTypeSchema = z.object({
   name: z.string().min(2).max(100),
   slug: z.string().min(2).max(64).regex(/^[a-z0-9-]+$/),
   description: z.string().optional(),
-  totalRooms: z.number().int().min(1).max(500),
+  totalRooms: z.number().int().min(0).max(500),
   maxAdults: z.number().int().min(1).max(10).default(2),
   maxChildren: z.number().int().min(0).max(10).default(1),
   baseRateMinor: z.number().int().min(0),

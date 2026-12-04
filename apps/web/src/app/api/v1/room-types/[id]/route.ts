@@ -7,8 +7,8 @@ import { getSessionContext } from "@/lib/auth/session";
 const UpdateRoomTypeSchema = z.object({
   name: z.string().min(2).max(120).optional(),
   description: z.string().max(500).nullable().optional(),
-  totalRooms: z.number().int().min(1).max(500).optional(),
-  baseRateMinor: z.number().int().min(1000).optional(),
+  totalRooms: z.number().int().min(0).max(500).optional(),
+  baseRateMinor: z.number().int().min(100).optional(),
   maxAdults: z.number().int().min(1).max(20).optional(),
   maxChildren: z.number().int().min(0).max(10).optional(),
   isActive: z.boolean().optional(),
@@ -43,6 +43,15 @@ export async function PATCH(
       where: { id },
       data: parsed.data,
     });
+
+    if (parsed.data.totalRooms !== undefined) {
+      const today = new Date();
+      today.setUTCHours(0, 0, 0, 0);
+      await prisma.dailyInventory.updateMany({
+        where: { roomTypeId: id, date: { gte: today } },
+        data: { totalSellable: parsed.data.totalRooms },
+      });
+    }
 
     return NextResponse.json({ data: updated });
   } catch (err) {
