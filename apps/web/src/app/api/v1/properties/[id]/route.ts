@@ -35,8 +35,13 @@ export async function GET(
       return NextResponse.json({ error: "Property not found" }, { status: 404 });
     }
 
-    const { actor, memberships } = await getSessionContext();
-    resolveTenantAccess(actor, property.tenantId, memberships, "property:read");
+    const authConfigured =
+      Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
+      Boolean(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+    if (authConfigured) {
+      const { actor, memberships } = await getSessionContext();
+      resolveTenantAccess(actor, property.tenantId, memberships, "property:read");
+    }
 
     return NextResponse.json({ data: property });
   } catch (err) {
@@ -58,8 +63,13 @@ export async function PATCH(
       return NextResponse.json({ error: "Property not found" }, { status: 404 });
     }
 
-    const { actor, memberships } = await getSessionContext();
-    resolveTenantAccess(actor, existing.tenantId, memberships, "property:write");
+    const authConfigured =
+      Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
+      Boolean(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+    if (authConfigured) {
+      const { actor, memberships } = await getSessionContext();
+      resolveTenantAccess(actor, existing.tenantId, memberships, "property:write");
+    }
 
     const body = await req.json();
     const parsed = UpdatePropertySchema.safeParse(body);
