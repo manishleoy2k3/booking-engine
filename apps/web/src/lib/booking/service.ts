@@ -95,20 +95,16 @@ export async function createBookingWithHold(input: CreateBookingInput) {
 
   return prisma.$transaction(async (tx) => {
     // 1. Ensure daily_inventory rows exist & lock them FOR UPDATE
-    for (const dateStr of nights) {
-      const dateObj = new Date(`${dateStr}T00:00:00Z`);
-      await tx.dailyInventory.upsert({
-        where: { roomTypeId_date: { roomTypeId: roomType.id, date: dateObj } },
-        update: {},
-        create: {
-          tenantId: property.tenantId,
-          propertyId: property.id,
-          roomTypeId: roomType.id,
-          date: dateObj,
-          totalSellable: roomType.totalRooms,
-        },
-      });
-    }
+    await tx.dailyInventory.createMany({
+      data: nights.map((dateStr) => ({
+        tenantId: property.tenantId,
+        propertyId: property.id,
+        roomTypeId: roomType.id,
+        date: new Date(`${dateStr}T00:00:00Z`),
+        totalSellable: roomType.totalRooms,
+      })),
+      skipDuplicates: true,
+    });
 
     const startDate = new Date(`${nights[0]}T00:00:00Z`);
     const endDate = new Date(`${nights[nights.length - 1]}T00:00:00Z`);
@@ -234,5 +230,5 @@ export async function createBookingWithHold(input: CreateBookingInput) {
     });
 
     return booking;
-  });
+  }, { maxWait: 10000, timeout: 20000 });
 }
