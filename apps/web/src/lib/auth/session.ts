@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { prisma } from "@/lib/db";
 import { createSupabaseServerClient } from "./supabase";
 import type { AuthenticatedActor, MembershipRecord } from "./rbac";
+import { isSessionRevoked } from "./password-store";
 
 export const SESSION_COOKIE_NAME = "hf_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
@@ -13,6 +14,7 @@ export interface SessionPayload {
   isSuperAdmin: boolean;
   propertySlug?: string;
   tenantId?: string;
+  iat: number;
   exp: number;
 }
 
@@ -25,9 +27,10 @@ function getAuthSecret(): string {
   return process.env.AUTH_SECRET || "dev-only-secret-change-in-production-32chars";
 }
 
-export function signSessionToken(payload: Omit<SessionPayload, "exp">): string {
+export function signSessionToken(payload: Omit<SessionPayload, "exp" | "iat">): string {
   const fullPayload: SessionPayload = {
     ...payload,
+    iat: Date.now(),
     exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
   };
   const data = Buffer.from(JSON.stringify(fullPayload), "utf8").toString("base64url");
@@ -53,6 +56,9 @@ export function verifySessionToken(token: string): SessionPayload | null {
     }
     const parsed = JSON.parse(Buffer.from(data, "base64url").toString("utf8")) as SessionPayload;
     if (!parsed.exp || parsed.exp < Math.floor(Date.now() / 1000)) {
+      return null;
+    }
+    if (parsed.iat && isSessionRevoked(parsed.userId, parsed.iat)) {
       return null;
     }
     return parsed;

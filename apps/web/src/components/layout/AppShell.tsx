@@ -63,6 +63,26 @@ export function AppShell({
   const [notifOpen, setNotifOpen] = React.useState(false);
   const [profileOpen, setProfileOpen] = React.useState(false);
 
+  React.useEffect(() => {
+    const channel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("hf_auth") : null;
+    const handleLogoutEvent = () => {
+      window.location.href = "/login";
+    };
+    if (channel) {
+      channel.onmessage = (e) => {
+        if (e.data?.type === "LOGOUT") handleLogoutEvent();
+      };
+    }
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === "hf_logout_event") handleLogoutEvent();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => {
+      channel?.close();
+      window.removeEventListener("storage", onStorage);
+    };
+  }, []);
+
   const renderNavContent = (isMobile = false) => (
     <div className="flex h-full flex-col bg-[#0B1120] text-slate-300">
       {/* Brand */}
@@ -354,6 +374,14 @@ export function AppShell({
                         type="button"
                         onClick={() => {
                           setProfileOpen(false);
+                          if (typeof BroadcastChannel !== "undefined") {
+                            const ch = new BroadcastChannel("hf_auth");
+                            ch.postMessage({ type: "LOGOUT" });
+                            ch.close();
+                          }
+                          try {
+                            localStorage.setItem("hf_logout_event", String(Date.now()));
+                          } catch {}
                           onLogout();
                         }}
                         className="w-full text-left block rounded-md px-2 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50"

@@ -27,6 +27,10 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [forgotMode, setForgotMode] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [resetMsg, setResetMsg] = useState<string | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -58,8 +62,49 @@ function LoginForm() {
     }
   }
 
+  async function handleForgotSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setResetMsg(null);
+    if (newPassword.length < 8) {
+      setError("New password must be at least 8 characters.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch("/api/v1/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          role,
+          email: email.trim(),
+          propertySlug: role === "hotel_manager" ? propertySlug.trim() : undefined,
+          newPassword,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error || "Failed to reset password.");
+        return;
+      }
+      setResetMsg(json.data.message);
+      setForgotMode(false);
+      setPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch {
+      setError("Network error while resetting password.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-gradient-to-br from-indigo-100 via-slate-100 to-indigo-200 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md mb-6">
         <Link
           href="/"
@@ -126,6 +171,96 @@ function LoginForm() {
             </CardDescription>
           </CardHeader>
           <CardContent>
+            {forgotMode ? (
+              <form onSubmit={handleForgotSubmit} className="space-y-4">
+                {role === "hotel_manager" && (
+                  <div className="space-y-1">
+                    <label className="block text-xs font-medium text-slate-700">
+                      Property Slug
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. my-hotel-slug"
+                      value={propertySlug}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setPropertySlug(val);
+                        if (!email || email.endsWith(".hotelflow.io")) {
+                          setEmail(val ? `desk@${val.trim().toLowerCase()}.hotelflow.io` : "");
+                        }
+                      }}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                    />
+                  </div>
+                )}
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-medium text-slate-700">Email</label>
+                  <input
+                    type="email"
+                    required
+                    placeholder={
+                      role === "hotel_manager"
+                        ? "desk@your-hotel-slug.hotelflow.io"
+                        : "admin@hotelflow.io"
+                    }
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-medium text-slate-700">New Password</label>
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    placeholder="Minimum 8 characters"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-medium text-slate-700">
+                    Confirm New Password
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    placeholder="Re-enter new password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                  />
+                </div>
+
+                {error && (
+                  <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                    {error}
+                  </div>
+                )}
+
+                <Button type="submit" className="w-full" disabled={loading}>
+                  {loading ? "Resetting..." : "Reset Password"}
+                </Button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForgotMode(false);
+                    setError(null);
+                  }}
+                  className="w-full text-center text-xs font-medium text-slate-500 hover:text-slate-900"
+                >
+                  Back to Sign In
+                </button>
+              </form>
+            ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               {role === "hotel_manager" && (
                 <div className="space-y-1">
@@ -166,7 +301,20 @@ function LoginForm() {
               </div>
 
               <div className="space-y-1">
-                <label className="block text-xs font-medium text-slate-700">Password</label>
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-medium text-slate-700">Password</label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForgotMode(true);
+                      setError(null);
+                      setResetMsg(null);
+                    }}
+                    className="text-xs font-medium text-indigo-600 hover:text-indigo-700"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
                 <input
                   type="password"
                   required
@@ -176,6 +324,12 @@ function LoginForm() {
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                 />
               </div>
+
+              {resetMsg && (
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700">
+                  {resetMsg}
+                </div>
+              )}
 
               {error && (
                 <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
@@ -188,6 +342,7 @@ function LoginForm() {
                 {loading ? "Signing in..." : "Sign In"}
               </Button>
             </form>
+            )}
           </CardContent>
         </Card>
       </div>
@@ -197,7 +352,7 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-slate-50" />}>
+    <Suspense fallback={<div className="min-h-screen bg-gradient-to-br from-indigo-100 via-slate-100 to-indigo-200" />}>
       <LoginForm />
     </Suspense>
   );

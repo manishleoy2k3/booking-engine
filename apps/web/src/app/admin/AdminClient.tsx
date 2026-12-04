@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -101,6 +101,65 @@ export function AdminClient({
   const [slug, setSlug] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+
+  useEffect(() => {
+    const channel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("hf_auth") : null;
+    const handleLogoutEvent = () => {
+      window.location.href = "/login?role=platform_admin&next=/admin";
+    };
+    if (channel) {
+      channel.onmessage = (e) => {
+        if (e.data?.type === "LOGOUT") handleLogoutEvent();
+      };
+    }
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === "hf_logout_event") handleLogoutEvent();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => {
+      channel?.close();
+      window.removeEventListener("storage", onStorage);
+    };
+  }, []);
+
+  async function handleAdminLogout() {
+    if (typeof BroadcastChannel !== "undefined") {
+      const ch = new BroadcastChannel("hf_auth");
+      ch.postMessage({ type: "LOGOUT" });
+      ch.close();
+    }
+    try {
+      localStorage.setItem("hf_logout_event", String(Date.now()));
+    } catch {}
+    await fetch("/api/v1/auth/logout", { method: "POST" });
+    window.location.href = "/login?role=platform_admin&next=/admin";
+  }
+
+  async function handleResetManagerPassword(propertySlug: string) {
+    const newPassword = window.prompt(
+      `Enter new Hotel Manager password for "${propertySlug}" (min 8 characters):`
+    );
+    if (!newPassword) return;
+    if (newPassword.length < 8) {
+      setMessage({ type: "err", text: "Password must be at least 8 characters." });
+      return;
+    }
+    try {
+      const res = await fetch("/api/v1/auth/admin-reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ propertySlug, newPassword }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setMessage({ type: "err", text: json.error || "Failed to reset password." });
+        return;
+      }
+      setMessage({ type: "ok", text: json.data.message });
+    } catch {
+      setMessage({ type: "err", text: "Network error while resetting password." });
+    }
+  }
 
   const filteredTenants = useMemo(() => {
     return tenants.filter((t) => {
@@ -310,6 +369,13 @@ export function AdminClient({
             <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-600/30 border border-indigo-500/40 text-xs font-semibold text-indigo-300">
               SA
             </div>
+            <button
+              type="button"
+              onClick={handleAdminLogout}
+              className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-xs font-medium text-rose-300 hover:bg-rose-500/20"
+            >
+              Logout
+            </button>
           </div>
         </header>
 
@@ -660,14 +726,22 @@ export function AdminClient({
                           <td className="py-3.5 px-4">
                             <div className="flex flex-wrap gap-1.5">
                               {tenant.properties.map((p) => (
-                                <Link
-                                  key={p.id}
-                                  href={`/dashboard/${p.slug}`}
-                                  className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-xs text-slate-200 hover:border-indigo-400"
-                                >
-                                  {p.name}
-                                  <ExternalLink className="h-3 w-3" />
-                                </Link>
+                                <div key={p.id} className="inline-flex items-center gap-1">
+                                  <Link
+                                    href={`/dashboard/${p.slug}`}
+                                    className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-xs text-slate-200 hover:border-indigo-400"
+                                  >
+                                    {p.name}
+                                    <ExternalLink className="h-3 w-3" />
+                                  </Link>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleResetManagerPassword(p.slug)}
+                                    className="inline-flex items-center rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-300 hover:bg-amber-500/20"
+                                  >
+                                    Reset Password
+                                  </button>
+                                </div>
                               ))}
                             </div>
                           </td>

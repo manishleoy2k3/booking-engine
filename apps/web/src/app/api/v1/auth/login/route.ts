@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { SESSION_COOKIE_NAME, signSessionToken } from "@/lib/auth/session";
+import {
+  getHotelManagerPassword,
+  getPlatformAdminCredentials,
+} from "@/lib/auth/password-store";
 
 const LoginSchema = z.object({
   email: z.string().email(),
@@ -25,8 +29,7 @@ export async function POST(req: NextRequest) {
     const normalizedEmail = email.trim().toLowerCase();
 
     if (role === "platform_admin") {
-      const adminEmail = (process.env.PLATFORM_ADMIN_EMAIL || "admin@hotelflow.io").toLowerCase();
-      const adminPassword = process.env.PLATFORM_ADMIN_PASSWORD || "Admin@123456";
+      const { email: adminEmail, password: adminPassword } = getPlatformAdminCredentials();
 
       if (normalizedEmail !== adminEmail || password !== adminPassword) {
         return NextResponse.json(
@@ -82,7 +85,7 @@ export async function POST(req: NextRequest) {
     }
 
     const expectedEmail = `desk@${property.slug}.hotelflow.io`;
-    const hotelPassword = process.env.HOTEL_ADMIN_DEFAULT_PASSWORD || "Hotel@123456";
+    const hotelPassword = getHotelManagerPassword(property.slug);
 
     if (normalizedEmail !== expectedEmail || password !== hotelPassword) {
       return NextResponse.json(

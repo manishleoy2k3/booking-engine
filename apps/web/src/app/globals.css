@@ -3,12 +3,13 @@
 @tailwind utilities;
 
 :root {
-  --background: #f8fafc;
+  --background: #eef2ff;
   --foreground: #0f172a;
 }
 
 @layer base {
   html {
+    font-size: 20px;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
