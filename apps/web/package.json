@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "NEXT_IGNORE_INCORRECT_LOCKFILE=1 next dev -p 3000",
-    "build": "prisma generate && NEXT_IGNORE_INCORRECT_LOCKFILE=1 next build",
+    "build": "prisma generate && prisma db push --skip-generate && NEXT_IGNORE_INCORRECT_LOCKFILE=1 next build",
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
