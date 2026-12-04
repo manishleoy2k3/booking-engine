@@ -21,14 +21,14 @@ const WORKSPACES = [
   {
     title: "Platform Admin",
     description: "Manage tenants, subscriptions, platform settings and audit logs.",
-    href: "/admin",
+    href: "/login?role=platform_admin&next=/admin",
     tag: "Super Admin",
     icon: ShieldCheck,
   },
   {
     title: "Hotel Admin",
     description: "Manage reservations, room inventory, availability, payments and hotel operations.",
-    href: "/admin",
+    href: "/login?role=hotel_manager",
     tag: "Operations",
     icon: LayoutDashboard,
   },

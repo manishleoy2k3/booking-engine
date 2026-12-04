@@ -373,8 +373,9 @@ export function DashboardClient({
       userEmail={`desk@${propertySlug}.hotelflow.io`}
       hidePlatformLinks
       onOpenProfile={() => setActiveTab("profile")}
-      onLogout={() => {
-        window.location.href = "/";
+      onLogout={async () => {
+        await fetch("/api/v1/auth/logout", { method: "POST" });
+        window.location.href = `/login?role=hotel_manager&propertySlug=${encodeURIComponent(propertySlug)}`;
       }}
       headerActions={
         <div className="flex items-center gap-2">
@@ -1140,8 +1141,9 @@ export function DashboardClient({
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => {
-                    window.location.href = "/";
+                  onClick={async () => {
+                    await fetch("/api/v1/auth/logout", { method: "POST" });
+                    window.location.href = `/login?role=hotel_manager&propertySlug=${encodeURIComponent(propertySlug)}`;
                   }}
                   className="text-rose-600 border-rose-200 hover:bg-rose-50"
                 >

@@ -1,4 +1,6 @@
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
+import { getSessionContext } from "@/lib/auth/session";
 import { DashboardClient } from "./DashboardClient";
 
 export const dynamic = "force-dynamic";
@@ -9,6 +11,12 @@ export default async function HotelDashboardPage({
   params: Promise<{ propertySlug: string }>;
 }) {
   const { propertySlug } = await params;
+  const { actor } = await getSessionContext();
+  if (!actor || (!actor.isSuperAdmin && actor.propertySlug !== propertySlug)) {
+    redirect(
+      `/login?role=hotel_manager&propertySlug=${encodeURIComponent(propertySlug)}&next=${encodeURIComponent(`/dashboard/${propertySlug}`)}`
+    );
+  }
 
   let dbConnected = false;
   let propertyId: string | null = null;

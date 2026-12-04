@@ -1,9 +1,15 @@
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
+import { getSessionContext } from "@/lib/auth/session";
 import { AdminClient } from "./AdminClient";
 
 export const dynamic = "force-dynamic";
 
 export default async function PlatformAdminPage() {
+  const { actor } = await getSessionContext();
+  if (!actor || !actor.isSuperAdmin) {
+    redirect("/login?role=platform_admin&next=/admin");
+  }
   let dbConnected = false;
   let tenants: Array<{
     id: string;
