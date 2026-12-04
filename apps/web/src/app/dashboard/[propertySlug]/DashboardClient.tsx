@@ -379,9 +379,9 @@ export function DashboardClient({
       }}
       headerActions={
         <div className="flex items-center gap-2">
-          <Link href={`/book/${propertySlug}`}>
+          <Link href={`/book/${propertySlug}`} target="_blank" rel="noopener noreferrer">
             <Button size="sm">
-              Hosted Booking Page
+              View Booking Page
               <ExternalLink className="h-3.5 w-3.5" />
             </Button>
           </Link>
@@ -1264,10 +1264,10 @@ export function DashboardClient({
                 <EmptyState
                   icon={Settings}
                   title={`${navItems.find((n) => n.id === activeTab)?.label} Workspace`}
-                  description="This operational module is connected to your property context. Use the Hosted Booking Page or Onboarding Wizard to test live reservations."
+                  description="This operational module is connected to your property context. Use View Booking Page or Onboarding Wizard to test live reservations."
                   action={
-                    <Link href={`/book/${propertySlug}`}>
-                      <Button size="sm">Open Hosted Booking Page</Button>
+                    <Link href={`/book/${propertySlug}`} target="_blank" rel="noopener noreferrer">
+                      <Button size="sm">View Booking Page</Button>
                     </Link>
                   }
                 />

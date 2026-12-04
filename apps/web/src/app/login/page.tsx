@@ -106,13 +106,13 @@ function LoginForm() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-indigo-100 via-slate-100 to-indigo-200 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md mb-6">
-        <Link
+        <a
           href="/"
           className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900 mb-6"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Back to Home
-        </Link>
+        </a>
         <div className="flex items-center gap-2.5">
           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-600 text-white font-bold text-sm">
             HF
@@ -301,20 +301,7 @@ function LoginForm() {
               </div>
 
               <div className="space-y-1">
-                <div className="flex items-center justify-between">
-                  <label className="block text-xs font-medium text-slate-700">Password</label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setForgotMode(true);
-                      setError(null);
-                      setResetMsg(null);
-                    }}
-                    className="text-xs font-medium text-indigo-600 hover:text-indigo-700"
-                  >
-                    Forgot password?
-                  </button>
-                </div>
+                <label className="block text-xs font-medium text-slate-700">Password</label>
                 <input
                   type="password"
                   required
@@ -341,6 +328,18 @@ function LoginForm() {
                 <Lock className="h-3.5 w-3.5" />
                 {loading ? "Signing in..." : "Sign In"}
               </Button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setForgotMode(true);
+                  setError(null);
+                  setResetMsg(null);
+                }}
+                className="w-full text-center text-xs font-medium text-indigo-600 hover:text-indigo-700"
+              >
+                Forgot password?
+              </button>
             </form>
             )}
           </CardContent>

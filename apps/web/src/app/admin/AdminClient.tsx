@@ -103,6 +103,12 @@ export function AdminClient({
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(() => setMessage(null), 4000);
+    return () => clearTimeout(timer);
+  }, [message]);
+
+  useEffect(() => {
     const channel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("hf_auth") : null;
     const handleLogoutEvent = () => {
       window.location.href = "/login?role=platform_admin&next=/admin";
@@ -406,16 +412,6 @@ export function AdminClient({
           </div>
 
           <div className="flex items-center gap-3">
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
-                dbConnected
-                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
-                  : "border-amber-500/30 bg-amber-500/10 text-amber-400"
-              }`}
-            >
-              <span className={`h-1.5 w-1.5 rounded-full ${dbConnected ? "bg-emerald-400" : "bg-amber-400"}`} />
-              {dbConnected ? "DB Connected" : "DB Offline"}
-            </span>
             <button
               type="button"
               className="rounded-lg p-2 text-slate-400 hover:bg-white/10 hover:text-white"
@@ -441,23 +437,12 @@ export function AdminClient({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-white">
-                Platform &amp; Subscription Dashboard
+                {navItems.find((n) => n.id === section)?.label || "Platform Overview"}
               </h1>
               <p className="text-xs text-slate-400 mt-0.5">
                 Home &gt; Platform Admin &gt; {navItems.find((n) => n.id === section)?.label}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setSection("tenants");
-                setShowCreateForm(true);
-              }}
-              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500 transition-colors self-start sm:self-auto"
-            >
-              <Plus className="h-4 w-4" />
-              New Tenant
-            </button>
           </div>
 
           {message && (
@@ -786,6 +771,8 @@ export function AdminClient({
                                 <div key={p.id} className="inline-flex items-center gap-1">
                                   <Link
                                     href={`/dashboard/${p.slug}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
                                     className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-xs text-slate-200 hover:border-indigo-400"
                                   >
                                     {p.name}
@@ -806,7 +793,12 @@ export function AdminClient({
                           <td className="py-3.5 pl-4 text-right text-xs">
                             <div className="inline-flex items-center gap-2">
                               {tenant.properties[0] ? (
-                                <Link href={`/dashboard/${tenant.properties[0].slug}`} className="text-indigo-400 hover:text-indigo-300">
+                                <Link
+                                  href={`/dashboard/${tenant.properties[0].slug}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-indigo-400 hover:text-indigo-300"
+                                >
                                   Open →
                                 </Link>
                               ) : (

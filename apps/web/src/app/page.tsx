@@ -58,6 +58,8 @@ const PREVIEW_OCCUPANCY = [
   { day: "Sun", pct: 85 },
 ];
 
+export const dynamic = "force-dynamic";
+
 export default async function HomePage() {
   const { actor, memberships } = await getSessionContext();
 
