@@ -82,11 +82,12 @@ export default function OnboardingWizardPage() {
         // Non-JSON response from server
       }
       if (!tenantRes.ok) {
+        const fallbackDetail = rawText ? `: ${rawText.slice(0, 180)}` : "";
         setResult({
           ok: false,
           message:
             tenantJson.error ||
-            `Failed to provision tenant (HTTP ${tenantRes.status}). Please check your details or login status.`,
+            `Failed to provision tenant (HTTP ${tenantRes.status})${fallbackDetail}`,
         });
         return;
       }
