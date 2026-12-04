@@ -317,8 +317,8 @@ export function AdminClient({
     badge?: number;
   }> = [
     { id: "overview", label: "Overview", icon: LayoutDashboard },
+    { id: "tenants", label: "Hotels Onboarded", icon: Building2, badge: tenants.length },
     { id: "analytics", label: "Analytics & Revenue", icon: Activity },
-    { id: "tenants", label: "Tenants & Hotels", icon: Building2, badge: tenants.length },
     { id: "subscriptions", label: "Plans & Billing", icon: CreditCard, badge: activePlans.length },
     { id: "audit", label: "Audit Logs", icon: FileText, badge: activeAuditLogs.length },
     { id: "settings", label: "Platform Settings", icon: ShieldCheck },
@@ -758,7 +758,7 @@ export function AdminClient({
 
               <div className="rounded-2xl border border-white/10 bg-[#111623] p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h2 className="text-base font-semibold text-white">All Tenants &amp; Hotels</h2>
+                  <h2 className="text-base font-semibold text-white">All Onboarded Hotels</h2>
                   <div className="flex gap-1.5">
                     {["ALL", "ACTIVE", "PENDING", "SUSPENDED"].map((st) => (
                       <button

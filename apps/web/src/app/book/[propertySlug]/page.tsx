@@ -111,7 +111,8 @@ export default function HostedBookingPage() {
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
         setHasSearched(true);
-        const list = json?.data ?? json?.roomTypes ?? [];
+        const raw = json?.data?.roomTypes ?? json?.roomTypes ?? json?.data;
+        const list = Array.isArray(raw) ? raw : [];
         if (list.length > 0) {
           setResults(list);
           setSelectedRoom(list[0]);
@@ -164,7 +165,8 @@ export default function HostedBookingPage() {
         setSelectedRoom(null);
         setError(json.error || "Failed to load room availability.");
       } else {
-        const list = json.data ?? json.roomTypes ?? [];
+        const raw = json?.data?.roomTypes ?? json?.roomTypes ?? json?.data;
+        const list = Array.isArray(raw) ? raw : [];
         setResults(list);
         setSelectedRoom(list[0] ?? null);
       }
