@@ -39,6 +39,9 @@ interface AppShellProps {
   headerActions?: React.ReactNode;
   userEmail?: string;
   userRole?: string;
+  hidePlatformLinks?: boolean;
+  onOpenProfile?: () => void;
+  onLogout?: () => void;
 }
 
 export function AppShell({
@@ -51,6 +54,9 @@ export function AppShell({
   headerActions,
   userEmail = "admin@hotelflow.io",
   userRole = "Workspace Admin",
+  hidePlatformLinks = false,
+  onOpenProfile,
+  onLogout,
 }: AppShellProps) {
   const [collapsed, setCollapsed] = React.useState(false);
   const [mobileOpen, setMobileOpen] = React.useState(false);
@@ -315,18 +321,46 @@ export function AppShell({
                   <p className="text-xs font-semibold text-slate-900 truncate">{userRole}</p>
                   <p className="text-[11px] text-slate-500 truncate">{userEmail}</p>
                   <div className="mt-2 border-t border-slate-100 pt-2 space-y-1">
-                    <Link
-                      href="/admin"
-                      className="block rounded-md px-2 py-1.5 text-xs text-slate-700 hover:bg-slate-100"
-                    >
-                      Platform Super Admin
-                    </Link>
-                    <Link
-                      href="/onboarding"
-                      className="block rounded-md px-2 py-1.5 text-xs text-slate-700 hover:bg-slate-100"
-                    >
-                      Hotel Onboarding
-                    </Link>
+                    {!hidePlatformLinks && (
+                      <>
+                        <Link
+                          href="/admin"
+                          className="block rounded-md px-2 py-1.5 text-xs text-slate-700 hover:bg-slate-100"
+                        >
+                          Platform Super Admin
+                        </Link>
+                        <Link
+                          href="/onboarding"
+                          className="block rounded-md px-2 py-1.5 text-xs text-slate-700 hover:bg-slate-100"
+                        >
+                          Hotel Onboarding
+                        </Link>
+                      </>
+                    )}
+                    {onOpenProfile && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setProfileOpen(false);
+                          onOpenProfile();
+                        }}
+                        className="w-full text-left block rounded-md px-2 py-1.5 text-xs text-slate-700 hover:bg-slate-100"
+                      >
+                        Profile &amp; Reset Password
+                      </button>
+                    )}
+                    {onLogout && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setProfileOpen(false);
+                          onLogout();
+                        }}
+                        className="w-full text-left block rounded-md px-2 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50"
+                      >
+                        Logout
+                      </button>
+                    )}
                   </div>
                 </div>
               )}

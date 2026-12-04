@@ -26,7 +26,6 @@ import { Badge } from "@/components/ui/Badge";
 import { Input } from "@/components/ui/Input";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { formatCurrency } from "@/lib/utils";
-import { DEMO_AVAILABILITY_RESULTS } from "@/lib/demo-data";
 
 interface RoomAvailabilityResult {
   roomTypeId: string;
@@ -116,14 +115,14 @@ export default function HostedBookingPage() {
           setResults(json.data);
           setSelectedRoom(json.data[0]);
         } else {
-          setResults(DEMO_AVAILABILITY_RESULTS);
-          setSelectedRoom(DEMO_AVAILABILITY_RESULTS[0] ?? null);
+          setResults([]);
+          setSelectedRoom(null);
         }
       })
       .catch(() => {
         setHasSearched(true);
-        setResults(DEMO_AVAILABILITY_RESULTS);
-        setSelectedRoom(DEMO_AVAILABILITY_RESULTS[0] ?? null);
+        setResults([]);
+        setSelectedRoom(null);
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [propertySlug]);
@@ -160,18 +159,18 @@ export default function HostedBookingPage() {
       );
       const json = await res.json();
       if (!res.ok) {
-        setResults(DEMO_AVAILABILITY_RESULTS);
-        setSelectedRoom(DEMO_AVAILABILITY_RESULTS[0] ?? null);
-        setError(json.error ? `${json.error} Showing sample rooms.` : null);
+        setResults([]);
+        setSelectedRoom(null);
+        setError(json.error || "Failed to load room availability.");
       } else {
-        const list = json.data?.length ? json.data : DEMO_AVAILABILITY_RESULTS;
+        const list = json.data ?? [];
         setResults(list);
         setSelectedRoom(list[0] ?? null);
       }
     } catch {
-      setResults(DEMO_AVAILABILITY_RESULTS);
-      setSelectedRoom(DEMO_AVAILABILITY_RESULTS[0] ?? null);
-      setError("Live database unreachable — showing sample room availability.");
+      setResults([]);
+      setSelectedRoom(null);
+      setError("Live database unreachable — could not load room availability.");
     } finally {
       setLoading(false);
     }

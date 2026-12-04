@@ -52,3 +52,32 @@ export async function PATCH(
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
+
+export async function DELETE(
+  _req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await context.params;
+    const existing = await prisma.roomType.findUnique({ where: { id } });
+    if (!existing) {
+      return NextResponse.json({ error: "Room type not found" }, { status: 404 });
+    }
+
+    const { actor, memberships } = await getSessionContext();
+    if (actor) {
+      resolveTenantAccess(actor, existing.tenantId, memberships, "property:write");
+    }
+
+    await prisma.roomType.delete({ where: { id } });
+    return NextResponse.json({ data: { id, deleted: true } });
+  } catch (err) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ error: err.message }, { status: err.statusCode });
+    }
+    return NextResponse.json(
+      { error: "Cannot delete room type. It may have existing bookings or rate plans." },
+      { status: 409 }
+    );
+  }
+}

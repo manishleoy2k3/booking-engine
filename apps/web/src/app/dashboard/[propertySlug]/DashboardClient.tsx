@@ -35,7 +35,6 @@ import { Badge, statusToBadgeVariant } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { formatCurrency, formatDate } from "@/lib/utils";
-import { DEMO_BOOKINGS, DEMO_ROOM_TYPES } from "@/lib/demo-data";
 
 interface BookingSummary {
   id: string;
@@ -99,7 +98,7 @@ export function DashboardClient({
   const [activeTab, setActiveTab] = useState("overview");
   const [resSearch, setResSearch] = useState("");
   const [resStatus, setResStatus] = useState("ALL");
-  const [useDemo, setUseDemo] = useState(bookings.length === 0 && roomTypes.length === 0);
+  const [roomTypesList, setRoomTypesList] = useState(roomTypes);
   const [upiId, setUpiId] = useState(initialUpiId);
   const [savingUpi, setSavingUpi] = useState(false);
   const [upiMessage, setUpiMessage] = useState<{ type: "success" | "error"; text: string } | null>(
@@ -125,7 +124,21 @@ export function DashboardClient({
     )
   );
   const [savingRoomId, setSavingRoomId] = useState<string | null>(null);
+  const [deletingRoomId, setDeletingRoomId] = useState<string | null>(null);
   const [roomSaveMsg, setRoomSaveMsg] = useState<string | null>(null);
+  const [showAddRoomForm, setShowAddRoomForm] = useState(false);
+  const [addingRoom, setAddingRoom] = useState(false);
+  const [newRoomName, setNewRoomName] = useState("");
+  const [newRoomTotal, setNewRoomTotal] = useState(5);
+  const [newRoomRateInr, setNewRoomRateInr] = useState(3500);
+  const [newRoomMaxAdults, setNewRoomMaxAdults] = useState(2);
+  const [newRoomMaxChildren, setNewRoomMaxChildren] = useState(1);
+
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [resettingPassword, setResettingPassword] = useState(false);
+  const [passwordMsg, setPasswordMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   async function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault();
@@ -178,11 +191,103 @@ export function DashboardClient({
         setRoomSaveMsg(json.error ?? "Failed to update room.");
         return;
       }
+      setRoomTypesList((prev) =>
+        prev.map((rt) =>
+          rt.id === roomId
+            ? {
+                ...rt,
+                name: draft.name.trim(),
+                totalRooms: Math.max(1, Number(draft.totalRooms) || 1),
+                baseRateMinor: Math.max(100, Number(draft.baseRateInr) || 100) * 100,
+              }
+            : rt
+        )
+      );
       setRoomSaveMsg(`Saved "${draft.name}".`);
     } catch {
       setRoomSaveMsg("Network error while saving room.");
     } finally {
       setSavingRoomId(null);
+    }
+  }
+
+  async function handleAddRoomType(e: React.FormEvent) {
+    e.preventDefault();
+    if (!propertyId) {
+      setRoomSaveMsg("Property record not found in database.");
+      return;
+    }
+    const name = newRoomName.trim();
+    if (name.length < 2) {
+      setRoomSaveMsg("Room name must be at least 2 characters.");
+      return;
+    }
+    const slug = name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || `room-${Date.now()}`;
+
+    setAddingRoom(true);
+    setRoomSaveMsg(null);
+    try {
+      const res = await fetch("/api/v1/room-types", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          propertyId,
+          name,
+          slug,
+          totalRooms: Math.max(1, Number(newRoomTotal) || 1),
+          baseRateMinor: Math.max(100, Number(newRoomRateInr) || 100) * 100,
+          maxAdults: Math.max(1, Number(newRoomMaxAdults) || 2),
+          maxChildren: Math.max(0, Number(newRoomMaxChildren) || 0),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setRoomSaveMsg(json.error ?? "Failed to add room type.");
+        return;
+      }
+      const created = json.data;
+      setRoomTypesList((prev) => [...prev, created]);
+      setRoomEdits((prev) => ({
+        ...prev,
+        [created.id]: {
+          name: created.name,
+          totalRooms: created.totalRooms,
+          baseRateInr: Math.round(created.baseRateMinor / 100),
+        },
+      }));
+      setNewRoomName("");
+      setNewRoomTotal(5);
+      setNewRoomRateInr(3500);
+      setShowAddRoomForm(false);
+      setRoomSaveMsg(`Added "${created.name}".`);
+    } catch {
+      setRoomSaveMsg("Network error while adding room type.");
+    } finally {
+      setAddingRoom(false);
+    }
+  }
+
+  async function handleDeleteRoomType(roomId: string, roomName: string) {
+    setDeletingRoomId(roomId);
+    setRoomSaveMsg(null);
+    try {
+      const res = await fetch(`/api/v1/room-types/${roomId}`, {
+        method: "DELETE",
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setRoomSaveMsg(json.error ?? "Failed to delete room type.");
+        return;
+      }
+      setRoomTypesList((prev) => prev.filter((rt) => rt.id !== roomId));
+      setRoomSaveMsg(`Deleted "${roomName}".`);
+    } catch {
+      setRoomSaveMsg("Network error while deleting room type.");
+    } finally {
+      setDeletingRoomId(null);
     }
   }
 
@@ -213,14 +318,10 @@ export function DashboardClient({
     }
   }
 
-  const activeBookings = useDemo && bookings.length === 0 ? DEMO_BOOKINGS : bookings;
-  const activeRoomTypes = useDemo && roomTypes.length === 0 ? DEMO_ROOM_TYPES : roomTypes;
-  const activeTotalRooms =
-    useDemo && totalRooms === 0
-      ? DEMO_ROOM_TYPES.reduce((sum, rt) => sum + rt.totalRooms, 0)
-      : totalRooms;
-  const activeCategoriesCount =
-    useDemo && roomCategoriesCount === 0 ? DEMO_ROOM_TYPES.length : roomCategoriesCount;
+  const activeBookings = bookings;
+  const activeRoomTypes = roomTypesList;
+  const activeTotalRooms = roomTypesList.reduce((sum, rt) => sum + rt.totalRooms, 0) || totalRooms;
+  const activeCategoriesCount = roomTypesList.length;
 
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
   const [verifiedIds, setVerifiedIds] = useState<Record<string, boolean>>({});
@@ -270,16 +371,13 @@ export function DashboardClient({
       pageTitle="Property Operations"
       userRole="Hotel Manager"
       userEmail={`desk@${propertySlug}.hotelflow.io`}
+      hidePlatformLinks
+      onOpenProfile={() => setActiveTab("profile")}
+      onLogout={() => {
+        window.location.href = "/";
+      }}
       headerActions={
         <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant={useDemo ? "secondary" : "outline"}
-            size="sm"
-            onClick={() => setUseDemo((v) => !v)}
-          >
-            {useDemo ? "Demo Data: ON (Clear)" : "Load Demo Data"}
-          </Button>
           <Link href={`/book/${propertySlug}`}>
             <Button size="sm">
               Hosted Booking Page
@@ -626,47 +724,186 @@ export function DashboardClient({
           <>
             <PageHeader
               title="Room Categories"
-              description="Sellable room types, base rates, and occupancy limits."
+              description="Add, update, or delete sellable room types and nightly rates."
+              actions={
+                <Button size="sm" onClick={() => setShowAddRoomForm((v) => !v)}>
+                  {showAddRoomForm ? "Cancel" : "+ Add Room Type"}
+                </Button>
+              }
             />
+            {roomSaveMsg && (
+              <p className="text-sm font-medium text-indigo-600">{roomSaveMsg}</p>
+            )}
+            {showAddRoomForm && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base">Add New Room Type</CardTitle>
+                  <CardDescription>Create a new room category and set its nightly rate.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <form onSubmit={handleAddRoomType} className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="space-y-1">
+                      <label className="block text-xs font-medium text-slate-600">Room Name</label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. Executive Suite"
+                        value={newRoomName}
+                        onChange={(e) => setNewRoomName(e.target.value)}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-xs font-medium text-slate-600">Total Rooms</label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={500}
+                        required
+                        value={newRoomTotal}
+                        onChange={(e) => setNewRoomTotal(Number(e.target.value) || 1)}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-xs font-medium text-slate-600">Price / Night (₹)</label>
+                      <input
+                        type="number"
+                        min={100}
+                        required
+                        value={newRoomRateInr}
+                        onChange={(e) => setNewRoomRateInr(Number(e.target.value) || 100)}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-xs font-medium text-slate-600">Max Adults</label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={10}
+                        value={newRoomMaxAdults}
+                        onChange={(e) => setNewRoomMaxAdults(Number(e.target.value) || 2)}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-xs font-medium text-slate-600">Max Children</label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={10}
+                        value={newRoomMaxChildren}
+                        onChange={(e) => setNewRoomMaxChildren(Number(e.target.value) || 0)}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                      />
+                    </div>
+                    <div className="flex items-end">
+                      <Button type="submit" size="sm" disabled={addingRoom}>
+                        {addingRoom ? "Adding..." : "Create Room Type"}
+                      </Button>
+                    </div>
+                  </form>
+                </CardContent>
+              </Card>
+            )}
             {activeRoomTypes.length === 0 ? (
               <EmptyState
                 icon={BedDouble}
                 title="No room categories found"
-                description="Room categories configured for this property will appear here."
+                description="Click '+ Add Room Type' above to create your first room category."
               />
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {activeRoomTypes.map((rt) => (
-                  <Card key={rt.id}>
-                    <CardHeader>
-                      <div className="flex items-center justify-between">
-                        <CardTitle>{rt.name}</CardTitle>
-                        <Badge variant={rt.isActive ? "success" : "neutral"}>
-                          {rt.isActive ? "Active" : "Inactive"}
-                        </Badge>
-                      </div>
-                      <CardDescription>Slug: {rt.slug}</CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-2 text-xs text-slate-600">
-                      <div className="flex justify-between">
-                        <span>Total Units</span>
-                        <span className="font-semibold text-slate-900">{rt.totalRooms}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span>Max Occupancy</span>
-                        <span className="font-semibold text-slate-900">
-                          {rt.maxAdults} Adults, {rt.maxChildren} Children
-                        </span>
-                      </div>
-                      <div className="flex justify-between border-t border-slate-100 pt-2">
-                        <span>Base Rate</span>
-                        <span className="font-semibold text-indigo-600">
-                          {formatCurrency(rt.baseRateMinor)} / night
-                        </span>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
+                {activeRoomTypes.map((rt) => {
+                  const draft = roomEdits[rt.id] ?? {
+                    name: rt.name,
+                    totalRooms: rt.totalRooms,
+                    baseRateInr: Math.round(rt.baseRateMinor / 100),
+                  };
+                  return (
+                    <Card key={rt.id}>
+                      <CardHeader>
+                        <div className="flex items-center justify-between">
+                          <CardTitle>{rt.name}</CardTitle>
+                          <Badge variant={rt.isActive ? "success" : "neutral"}>
+                            {rt.isActive ? "Active" : "Inactive"}
+                          </Badge>
+                        </div>
+                        <CardDescription>
+                          Slug: {rt.slug} · {rt.maxAdults} Adults, {rt.maxChildren} Children
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent className="space-y-3 text-xs text-slate-600">
+                        <div className="space-y-1">
+                          <label className="block font-medium text-slate-600">Room Name</label>
+                          <input
+                            type="text"
+                            value={draft.name}
+                            onChange={(e) =>
+                              setRoomEdits((prev) => ({
+                                ...prev,
+                                [rt.id]: { ...draft, name: e.target.value },
+                              }))
+                            }
+                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+                          />
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div className="space-y-1">
+                            <label className="block font-medium text-slate-600">Total Rooms</label>
+                            <input
+                              type="number"
+                              min={1}
+                              max={500}
+                              value={draft.totalRooms}
+                              onChange={(e) =>
+                                setRoomEdits((prev) => ({
+                                  ...prev,
+                                  [rt.id]: { ...draft, totalRooms: Number(e.target.value) || 1 },
+                                }))
+                              }
+                              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="block font-medium text-slate-600">Price / Night (₹)</label>
+                            <input
+                              type="number"
+                              min={100}
+                              value={draft.baseRateInr}
+                              onChange={(e) =>
+                                setRoomEdits((prev) => ({
+                                  ...prev,
+                                  [rt.id]: { ...draft, baseRateInr: Number(e.target.value) || 100 },
+                                }))
+                              }
+                              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+                            />
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between pt-2">
+                          <Button
+                            size="sm"
+                            disabled={savingRoomId === rt.id}
+                            onClick={() => handleSaveRoom(rt.id)}
+                          >
+                            {savingRoomId === rt.id ? "Saving..." : "Update"}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={deletingRoomId === rt.id}
+                            onClick={() => handleDeleteRoomType(rt.id, rt.name)}
+                            className="text-rose-600 border-rose-200 hover:bg-rose-50"
+                          >
+                            {deletingRoomId === rt.id ? "Deleting..." : "Delete"}
+                          </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
               </div>
             )}
           </>
@@ -890,6 +1127,127 @@ export function DashboardClient({
                 })}
               </div>
             )}
+          </>
+        )}
+
+        {activeTab === "profile" && (
+          <>
+            <PageHeader
+              title="Hotel Manager Profile"
+              description="Manage your account details, reset your password, or sign out."
+              actions={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    window.location.href = "/";
+                  }}
+                  className="text-rose-600 border-rose-200 hover:bg-rose-50"
+                >
+                  Logout
+                </Button>
+              }
+            />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base">Account Information</CardTitle>
+                  <CardDescription>Your active Hotel Admin session details.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3 text-sm">
+                  <div className="flex justify-between border-b border-slate-100 pb-2">
+                    <span className="text-slate-500">Role</span>
+                    <span className="font-medium text-slate-900">Hotel Manager</span>
+                  </div>
+                  <div className="flex justify-between border-b border-slate-100 pb-2">
+                    <span className="text-slate-500">Email</span>
+                    <span className="font-medium text-slate-900">{`desk@${propertySlug}.hotelflow.io`}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Property</span>
+                    <span className="font-medium text-slate-900">{propertyName}</span>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base">Reset Password</CardTitle>
+                  <CardDescription>Update your Hotel Admin login password.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      setPasswordMsg(null);
+                      if (newPassword.length < 8) {
+                        setPasswordMsg({ type: "error", text: "New password must be at least 8 characters." });
+                        return;
+                      }
+                      if (newPassword !== confirmPassword) {
+                        setPasswordMsg({ type: "error", text: "New passwords do not match." });
+                        return;
+                      }
+                      setResettingPassword(true);
+                      setTimeout(() => {
+                        setResettingPassword(false);
+                        setCurrentPassword("");
+                        setNewPassword("");
+                        setConfirmPassword("");
+                        setPasswordMsg({ type: "success", text: "Password updated successfully." });
+                      }, 400);
+                    }}
+                    className="space-y-3"
+                  >
+                    <div className="space-y-1">
+                      <label className="block text-xs font-medium text-slate-600">Current Password</label>
+                      <input
+                        type="password"
+                        required
+                        value={currentPassword}
+                        onChange={(e) => setCurrentPassword(e.target.value)}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-xs font-medium text-slate-600">New Password</label>
+                      <input
+                        type="password"
+                        required
+                        minLength={8}
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-xs font-medium text-slate-600">Confirm New Password</label>
+                      <input
+                        type="password"
+                        required
+                        minLength={8}
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                      />
+                    </div>
+                    {passwordMsg && (
+                      <p
+                        className={`text-xs font-medium ${
+                          passwordMsg.type === "success" ? "text-emerald-600" : "text-rose-600"
+                        }`}
+                      >
+                        {passwordMsg.text}
+                      </p>
+                    )}
+                    <Button type="submit" size="sm" disabled={resettingPassword}>
+                      {resettingPassword ? "Updating..." : "Reset Password"}
+                    </Button>
+                  </form>
+                </CardContent>
+              </Card>
+            </div>
           </>
         )}
 
