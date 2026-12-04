@@ -69,11 +69,8 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
-    const authConfigured =
-      Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
-      Boolean(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
     const actor = await getAuthenticatedActor();
-    const admin = authConfigured ? assertSuperAdmin(actor) : actor;
+    const admin = actor?.isSuperAdmin ? assertSuperAdmin(actor) : actor;
 
     const body = await req.json();
     const parsed = CreateTenantSchema.safeParse(body);

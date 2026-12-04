@@ -63,11 +63,8 @@ export async function PATCH(
       return NextResponse.json({ error: "Property not found" }, { status: 404 });
     }
 
-    const authConfigured =
-      Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
-      Boolean(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
-    if (authConfigured) {
-      const { actor, memberships } = await getSessionContext();
+    const { actor, memberships } = await getSessionContext();
+    if (actor) {
       resolveTenantAccess(actor, existing.tenantId, memberships, "property:write");
     }
 
