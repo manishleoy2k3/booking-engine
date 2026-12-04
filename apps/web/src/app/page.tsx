@@ -1,7 +1,4 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { getSessionContext } from "@/lib/auth/session";
-import { prisma } from "@/lib/db";
 import {
   ArrowRight,
   Building2,
@@ -61,23 +58,6 @@ const PREVIEW_OCCUPANCY = [
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const { actor, memberships } = await getSessionContext();
-
-  if (actor?.isSuperAdmin) {
-    redirect("/admin");
-  }
-
-  if (actor && memberships.length > 0) {
-    const activeMembership = memberships.find((m) => m.status === "ACTIVE") ?? memberships[0];
-    const property = await prisma.property.findFirst({
-      where: { tenantId: activeMembership.tenantId },
-      select: { slug: true },
-    });
-    if (property) {
-      redirect(`/dashboard/${property.slug}`);
-    }
-  }
-
   return (
     <div className="min-h-screen bg-slate-950 text-slate-900 flex flex-col">
       {/* Slim Navigation Bar */}
