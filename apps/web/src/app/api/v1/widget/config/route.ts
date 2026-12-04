@@ -14,6 +14,8 @@ export async function GET(req: NextRequest) {
       name: true,
       slug: true,
       upiId: true,
+      logoUrl: true,
+      websiteUrl: true,
       currency: true,
     },
   });
