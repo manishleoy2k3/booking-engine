@@ -64,6 +64,8 @@ interface DashboardProps {
   propertySlug: string;
   propertyName: string;
   initialUpiId: string;
+  initialWebsiteUrl: string;
+  initialLogoUrl: string;
   totalRooms: number;
   roomCategoriesCount: number;
   roomTypes: RoomTypeSummary[];
@@ -86,6 +88,8 @@ export function DashboardClient({
   propertySlug,
   propertyName,
   initialUpiId,
+  initialWebsiteUrl,
+  initialLogoUrl,
   totalRooms,
   roomCategoriesCount,
   roomTypes,
@@ -101,6 +105,86 @@ export function DashboardClient({
   const [upiMessage, setUpiMessage] = useState<{ type: "success" | "error"; text: string } | null>(
     null
   );
+  const [hotelNameInput, setHotelNameInput] = useState(propertyName);
+  const [websiteUrlInput, setWebsiteUrlInput] = useState(initialWebsiteUrl);
+  const [logoUrlInput, setLogoUrlInput] = useState(initialLogoUrl);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileMessage, setProfileMessage] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+
+  const [roomEdits, setRoomEdits] = useState<
+    Record<string, { name: string; totalRooms: number; baseRateInr: number }>
+  >(() =>
+    Object.fromEntries(
+      roomTypes.map((rt) => [
+        rt.id,
+        { name: rt.name, totalRooms: rt.totalRooms, baseRateInr: Math.round(rt.baseRateMinor / 100) },
+      ])
+    )
+  );
+  const [savingRoomId, setSavingRoomId] = useState<string | null>(null);
+  const [roomSaveMsg, setRoomSaveMsg] = useState<string | null>(null);
+
+  async function handleSaveProfile(e: React.FormEvent) {
+    e.preventDefault();
+    if (!propertyId) {
+      setProfileMessage({ type: "error", text: "Property record not found in database." });
+      return;
+    }
+    setSavingProfile(true);
+    setProfileMessage(null);
+    try {
+      const res = await fetch(`/api/v1/properties/${propertyId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: hotelNameInput.trim(),
+          websiteUrl: websiteUrlInput.trim() || null,
+          logoUrl: logoUrlInput.trim() || null,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setProfileMessage({ type: "error", text: json.error ?? "Failed to update property." });
+        return;
+      }
+      setProfileMessage({ type: "success", text: "Property profile updated successfully." });
+    } catch {
+      setProfileMessage({ type: "error", text: "Network error while saving property." });
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
+  async function handleSaveRoom(roomId: string) {
+    const draft = roomEdits[roomId];
+    if (!draft) return;
+    setSavingRoomId(roomId);
+    setRoomSaveMsg(null);
+    try {
+      const res = await fetch(`/api/v1/room-types/${roomId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: draft.name.trim(),
+          totalRooms: Math.max(1, Number(draft.totalRooms) || 1),
+          baseRateMinor: Math.max(100, Number(draft.baseRateInr) || 100) * 100,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setRoomSaveMsg(json.error ?? "Failed to update room.");
+        return;
+      }
+      setRoomSaveMsg(`Saved "${draft.name}".`);
+    } catch {
+      setRoomSaveMsg("Network error while saving room.");
+    } finally {
+      setSavingRoomId(null);
+    }
+  }
 
   async function handleSaveUpi(e: React.FormEvent) {
     e.preventDefault();
@@ -592,8 +676,73 @@ export function DashboardClient({
           <>
             <PageHeader
               title={activeTab === "payments" ? "Payments & UPI" : "Property Settings"}
-              description="Configure your hotel's live UPI ID for direct guest QR code payments."
+              description="Manage your hotel profile, branding, and live UPI payment configuration."
             />
+            {activeTab === "settings" && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Property Profile &amp; Branding</CardTitle>
+                  <CardDescription>
+                    Update your hotel name, official website URL, and logo shown on the booking page.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <form onSubmit={handleSaveProfile} className="max-w-lg space-y-4">
+                    <div className="space-y-1.5">
+                      <label htmlFor="hotel-name" className="block text-sm font-medium text-slate-700">
+                        Hotel Name
+                      </label>
+                      <input
+                        id="hotel-name"
+                        type="text"
+                        value={hotelNameInput}
+                        onChange={(e) => setHotelNameInput(e.target.value)}
+                        required
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label htmlFor="hotel-website" className="block text-sm font-medium text-slate-700">
+                        Hotel Website URL
+                      </label>
+                      <input
+                        id="hotel-website"
+                        type="url"
+                        value={websiteUrlInput}
+                        onChange={(e) => setWebsiteUrlInput(e.target.value)}
+                        placeholder="https://yourhotel.com"
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label htmlFor="hotel-logo" className="block text-sm font-medium text-slate-700">
+                        Hotel Logo URL
+                      </label>
+                      <input
+                        id="hotel-logo"
+                        type="url"
+                        value={logoUrlInput}
+                        onChange={(e) => setLogoUrlInput(e.target.value)}
+                        placeholder="https://yourhotel.com/logo.png"
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                      />
+                    </div>
+                    {profileMessage && (
+                      <p
+                        className={`text-sm font-medium ${
+                          profileMessage.type === "success" ? "text-emerald-600" : "text-rose-600"
+                        }`}
+                      >
+                        {profileMessage.text}
+                      </p>
+                    )}
+                    <Button type="submit" size="sm" disabled={savingProfile}>
+                      {savingProfile ? "Saving..." : "Save Property Profile"}
+                    </Button>
+                  </form>
+                </CardContent>
+              </Card>
+            )}
             <Card>
               <CardHeader>
                 <CardTitle>Hotel UPI Payment Settings</CardTitle>
@@ -641,7 +790,110 @@ export function DashboardClient({
           </>
         )}
 
-        {["rooms", "rates", "reports", "team"].includes(activeTab) && (
+        {activeTab === "rooms" && (
+          <>
+            <PageHeader
+              title="Room Categories &amp; Pricing"
+              description="Edit room names, inventory counts, and nightly rates for your property."
+            />
+            {roomSaveMsg && (
+              <p className="text-sm font-medium text-indigo-600">{roomSaveMsg}</p>
+            )}
+            {roomTypes.length === 0 ? (
+              <Card>
+                <CardContent className="pt-6">
+                  <EmptyState
+                    icon={BedDouble}
+                    title="No room categories found"
+                    description="Room categories created during onboarding will appear here for editing."
+                  />
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {roomTypes.map((rt) => {
+                  const draft = roomEdits[rt.id] ?? {
+                    name: rt.name,
+                    totalRooms: rt.totalRooms,
+                    baseRateInr: Math.round(rt.baseRateMinor / 100),
+                  };
+                  return (
+                    <Card key={rt.id}>
+                      <CardHeader>
+                        <CardTitle className="text-base">{rt.name}</CardTitle>
+                        <CardDescription>Slug: {rt.slug}</CardDescription>
+                      </CardHeader>
+                      <CardContent className="space-y-3">
+                        <div className="space-y-1">
+                          <label className="block text-xs font-medium text-slate-600">
+                            Room Name
+                          </label>
+                          <input
+                            type="text"
+                            value={draft.name}
+                            onChange={(e) =>
+                              setRoomEdits((prev) => ({
+                                ...prev,
+                                [rt.id]: { ...draft, name: e.target.value },
+                              }))
+                            }
+                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                          />
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div className="space-y-1">
+                            <label className="block text-xs font-medium text-slate-600">
+                              Total Rooms
+                            </label>
+                            <input
+                              type="number"
+                              min={1}
+                              max={500}
+                              value={draft.totalRooms}
+                              onChange={(e) =>
+                                setRoomEdits((prev) => ({
+                                  ...prev,
+                                  [rt.id]: { ...draft, totalRooms: Number(e.target.value) || 1 },
+                                }))
+                              }
+                              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="block text-xs font-medium text-slate-600">
+                              Price / Night (₹)
+                            </label>
+                            <input
+                              type="number"
+                              min={100}
+                              value={draft.baseRateInr}
+                              onChange={(e) =>
+                                setRoomEdits((prev) => ({
+                                  ...prev,
+                                  [rt.id]: { ...draft, baseRateInr: Number(e.target.value) || 100 },
+                                }))
+                              }
+                              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                            />
+                          </div>
+                        </div>
+                        <Button
+                          size="sm"
+                          disabled={savingRoomId === rt.id}
+                          onClick={() => handleSaveRoom(rt.id)}
+                        >
+                          {savingRoomId === rt.id ? "Saving..." : "Save Room"}
+                        </Button>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        )}
+
+        {["rates", "reports", "team"].includes(activeTab) && (
           <>
             <PageHeader
               title={navItems.find((n) => n.id === activeTab)?.label || "Module"}

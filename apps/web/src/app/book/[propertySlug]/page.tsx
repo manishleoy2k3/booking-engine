@@ -711,6 +711,8 @@ export default function HostedBookingPage() {
               <nav aria-label="Property links" className="flex flex-wrap items-center gap-5 text-sm font-medium">
                 <a
                   href={websiteUrl || `/book/${propertySlug}`}
+                  target={websiteUrl ? "_blank" : undefined}
+                  rel={websiteUrl ? "noopener noreferrer" : undefined}
                   className="text-emerald-700 hover:text-emerald-800 hover:underline"
                 >
                   Home

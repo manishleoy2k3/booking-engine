@@ -14,9 +14,20 @@ const CreateTenantSchema = z.object({
   email: z.string().email().optional().or(z.literal("")),
   phone: z.string().max(30).optional().or(z.literal("")),
   websiteUrl: z.string().url().optional().or(z.literal("")),
+  logoUrl: z.string().url().optional().or(z.literal("")),
   primaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   timezone: z.string().min(1).optional(),
   currency: z.string().min(3).max(3).optional(),
+  rooms: z
+    .array(
+      z.object({
+        name: z.string().min(2).max(120),
+        totalRooms: z.number().int().min(1).max(500),
+        baseRateInr: z.number().min(100),
+        maxAdults: z.number().int().min(1).max(20).default(2),
+      })
+    )
+    .optional(),
 });
 
 async function getAuthenticatedActor(): Promise<AuthenticatedActor | null> {
@@ -104,6 +115,7 @@ export async function POST(req: NextRequest) {
           email: parsed.data.email || null,
           phone: parsed.data.phone || null,
           websiteUrl: parsed.data.websiteUrl || null,
+          logoUrl: parsed.data.logoUrl || null,
           primaryColor: parsed.data.primaryColor || "#4F46E5",
           timezone: parsed.data.timezone || "Asia/Kolkata",
           currency: parsed.data.currency || "INR",
@@ -111,33 +123,54 @@ export async function POST(req: NextRequest) {
         },
       });
 
+      const initialRooms =
+        parsed.data.rooms && parsed.data.rooms.length > 0
+          ? parsed.data.rooms.map((r) => ({
+              tenantId: created.id,
+              propertyId: property.id,
+              name: r.name,
+              slug: r.name
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, "-")
+                .replace(/^-|-$/g, ""),
+              description: `${r.name} with modern amenities and complimentary Wi-Fi.`,
+              maxAdults: r.maxAdults,
+              maxChildren: 1,
+              totalRooms: r.totalRooms,
+              baseRateMinor: Math.round(r.baseRateInr * 100),
+              isActive: true,
+            }))
+          : [
+              {
+                tenantId: created.id,
+                propertyId: property.id,
+                name: "Deluxe Room",
+                slug: "deluxe-room",
+                description:
+                  "Spacious room with modern amenities, king bed, and complimentary Wi-Fi.",
+                maxAdults: 2,
+                maxChildren: 1,
+                totalRooms: 10,
+                baseRateMinor: 350000,
+                isActive: true,
+              },
+              {
+                tenantId: created.id,
+                propertyId: property.id,
+                name: "Executive Suite",
+                slug: "executive-suite",
+                description:
+                  "Premium suite with separate living area, city view, and breakfast included.",
+                maxAdults: 3,
+                maxChildren: 2,
+                totalRooms: 5,
+                baseRateMinor: 550000,
+                isActive: true,
+              },
+            ];
+
       await tx.roomType.createMany({
-        data: [
-          {
-            tenantId: created.id,
-            propertyId: property.id,
-            name: "Deluxe Room",
-            slug: "deluxe-room",
-            description: "Spacious room with modern amenities, king bed, and complimentary Wi-Fi.",
-            maxAdults: 2,
-            maxChildren: 1,
-            totalRooms: 10,
-            baseRateMinor: 350000,
-            isActive: true,
-          },
-          {
-            tenantId: created.id,
-            propertyId: property.id,
-            name: "Executive Suite",
-            slug: "executive-suite",
-            description: "Premium suite with separate living area, city view, and breakfast included.",
-            maxAdults: 3,
-            maxChildren: 2,
-            totalRooms: 5,
-            baseRateMinor: 550000,
-            isActive: true,
-          },
-        ],
+        data: initialRooms,
       });
 
       if (admin) {

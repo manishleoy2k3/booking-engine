@@ -8,7 +8,8 @@ const UpdatePropertySchema = z.object({
   name: z.string().min(2).max(120).optional(),
   email: z.string().email().optional(),
   phone: z.string().min(5).max(30).optional(),
-  websiteUrl: z.string().url().optional(),
+  websiteUrl: z.string().url().nullable().optional().or(z.literal("")),
+  logoUrl: z.string().url().nullable().optional().or(z.literal("")),
   primaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   upiId: z
     .string()

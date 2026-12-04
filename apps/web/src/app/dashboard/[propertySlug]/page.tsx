@@ -13,6 +13,8 @@ export default async function HotelDashboardPage({
   let dbConnected = false;
   let propertyId: string | null = null;
   let initialUpiId = "";
+  let initialWebsiteUrl = "";
+  let initialLogoUrl = "";
   let propertyName = propertySlug
     .split("-")
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
@@ -57,6 +59,8 @@ export default async function HotelDashboardPage({
       if (property) {
         propertyId = property.id;
         initialUpiId = property.upiId ?? "";
+        initialWebsiteUrl = property.websiteUrl ?? "";
+        initialLogoUrl = property.logoUrl ?? "";
         propertyName = property.name;
         roomCategoriesCount = property.roomTypes.length;
         totalRooms = property.roomTypes.reduce((sum, rt) => sum + rt.totalRooms, 0);
@@ -92,6 +96,8 @@ export default async function HotelDashboardPage({
       propertySlug={propertySlug}
       propertyName={propertyName}
       initialUpiId={initialUpiId}
+      initialWebsiteUrl={initialWebsiteUrl}
+      initialLogoUrl={initialLogoUrl}
       totalRooms={totalRooms}
       roomCategoriesCount={roomCategoriesCount}
       roomTypes={roomTypes}
