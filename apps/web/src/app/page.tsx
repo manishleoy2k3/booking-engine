@@ -1,7 +1,6 @@
 import Link from "next/link";
 import {
   ArrowRight,
-  Building2,
   CreditCard,
   Globe,
   Layers,
@@ -77,13 +76,6 @@ export default async function HomePage() {
             >
               Capabilities
             </a>
-            <Link
-              href="/onboarding"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-700 shadow-2xs transition-colors hover:border-indigo-200 hover:bg-indigo-50/60 hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-            >
-              <Building2 className="h-3.5 w-3.5 text-indigo-600" />
-              <span>Hotel Onboarding</span>
-            </Link>
             <LandingLoginDropdown />
           </nav>
         </div>
@@ -119,7 +111,7 @@ export default async function HomePage() {
 
                 <div className="flex flex-wrap items-center gap-3 pt-1">
                   <Link
-                    href="/admin"
+                    href="/login"
                     className="inline-flex items-center gap-2 rounded-lg bg-indigo-500 px-5 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-indigo-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
                   >
                     Open Dashboard
@@ -321,19 +313,6 @@ export default async function HomePage() {
                     Hotel Manager
                   </Link>
                 </li>
-                <li>
-                  <Link href="/onboarding" className="text-slate-300 hover:text-white transition-colors">
-                    Hotel Onboarding
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    href="/book/hotel-baidyanatham-inn"
-                    className="text-slate-300 hover:text-white transition-colors"
-                  >
-                    Guest Booking Sample
-                  </Link>
-                </li>
               </ul>
             </div>
 
@@ -346,11 +325,6 @@ export default async function HomePage() {
                   <a href="#capabilities" className="text-slate-300 hover:text-white transition-colors">
                     Capabilities
                   </a>
-                </li>
-                <li>
-                  <Link href="/onboarding" className="text-slate-300 hover:text-white transition-colors">
-                    Hotel Onboarding
-                  </Link>
                 </li>
               </ul>
             </div>
