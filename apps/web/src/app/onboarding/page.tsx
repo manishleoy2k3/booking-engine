@@ -74,18 +74,26 @@ export default function OnboardingWizardPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: hotelName.trim(), slug: slug.trim() }),
       });
-      const tenantJson = await tenantRes.json();
+      const rawText = await tenantRes.text();
+      let tenantJson: { data?: { name?: string; slug?: string }; error?: string } = {};
+      try {
+        tenantJson = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        // Non-JSON response from server
+      }
       if (!tenantRes.ok) {
         setResult({
           ok: false,
-          message: tenantJson.error || "Failed to provision tenant. Please check your details.",
+          message:
+            tenantJson.error ||
+            `Failed to provision tenant (HTTP ${tenantRes.status}). Please check your details or login status.`,
         });
         return;
       }
       setResult({
         ok: true,
-        message: `Tenant "${tenantJson.data.name}" provisioned successfully.`,
-        slug: tenantJson.data.slug,
+        message: `Tenant "${tenantJson.data?.name ?? hotelName.trim()}" provisioned successfully.`,
+        slug: tenantJson.data?.slug ?? slug.trim(),
       });
     } catch {
       setResult({ ok: false, message: "Network error while submitting onboarding." });
