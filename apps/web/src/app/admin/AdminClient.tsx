@@ -18,6 +18,9 @@ import {
   Menu,
   X,
   ArrowUpRight,
+  Copy,
+  Check,
+  Code2,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -102,6 +105,18 @@ export function AdminClient({
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [editingTenant, setEditingTenant] = useState<TenantRow | null>(null);
+  const [integrationProperty, setIntegrationProperty] = useState<{ name: string; slug: string } | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  async function handleCopyText(key: string, text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 2000);
+    } catch {
+      // Fallback ignored if clipboard permission is unavailable
+    }
+  }
   const [editName, setEditName] = useState("");
   const [editStatus, setEditStatus] = useState<"ACTIVE" | "SUSPENDED">("ACTIVE");
   const [editManagerEmail, setEditManagerEmail] = useState("");
@@ -804,6 +819,14 @@ export function AdminClient({
                                   >
                                     Reset Password
                                   </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setIntegrationProperty({ name: p.name, slug: p.slug })}
+                                    className="inline-flex items-center gap-1 rounded-md border border-indigo-500/30 bg-indigo-500/10 px-2 py-0.5 text-[11px] font-medium text-indigo-300 hover:bg-indigo-500/20"
+                                  >
+                                    <Code2 className="h-3 w-3" />
+                                    Integration
+                                  </button>
                                 </div>
                               ))}
                             </div>
@@ -1131,6 +1154,138 @@ export function AdminClient({
           </div>
         </div>
       )}
+
+      {integrationProperty && (() => {
+        const webOrigin = typeof window !== "undefined" ? window.location.origin : "https://your-booking-domain.com";
+        const widgetOrigin = process.env.NEXT_PUBLIC_WIDGET_ORIGIN ?? "http://localhost:5174";
+        const hostedUrl = `${webOrigin}/book/${integrationProperty.slug}`;
+        const iframeSnippet = `<iframe src="${hostedUrl}" width="100%" height="800" frameborder="0" title="Book ${integrationProperty.name}"></iframe>`;
+        const widgetSnippet = `<div id="quickbook-widget"></div>\n<script src="${widgetOrigin}/src/main.tsx" type="module" data-property-slug="${integrationProperty.slug}" data-target="quickbook-widget"></script>`;
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+            <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-white/10 bg-slate-900 p-6 shadow-2xl">
+              <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
+                <div>
+                  <h3 className="text-lg font-semibold text-white">
+                    Website Integration — {integrationProperty.name}
+                  </h3>
+                  <p className="mt-1 text-xs text-slate-400">
+                    Share either option below with the Hotel Manager and their web developer.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIntegrationProperty(null)}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-white/5 hover:text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="mt-5 space-y-6">
+                {/* Option A */}
+                <div className="rounded-xl border border-white/10 bg-slate-950/60 p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-sm font-semibold text-white">
+                      Option A: Hosted Booking Page Link (Simplest)
+                    </h4>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyText("hosted-url", hostedUrl)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-1 text-xs font-medium text-indigo-300 hover:bg-indigo-500/20"
+                    >
+                      {copiedKey === "hosted-url" ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                      {copiedKey === "hosted-url" ? "Copied!" : "Copy Link"}
+                    </button>
+                  </div>
+                  <pre className="mt-2.5 overflow-x-auto rounded-lg border border-white/10 bg-slate-900 px-3 py-2 text-xs text-emerald-300">
+                    {hostedUrl}
+                  </pre>
+
+                  <div className="mt-3 space-y-2 text-xs text-slate-300">
+                    <p className="font-medium text-slate-200">Developer Integration Steps:</p>
+                    <ol className="list-decimal space-y-1 pl-4 text-slate-400">
+                      <li>
+                        Link your hotel website&apos;s <span className="text-slate-200">&quot;Book Now&quot;</span> button directly to this URL.
+                      </li>
+                      <li>
+                        Or embed the booking page inside any page using an <code className="text-slate-200">&lt;iframe&gt;</code>:
+                      </li>
+                    </ol>
+                    <div className="relative mt-1.5">
+                      <pre className="overflow-x-auto rounded-lg border border-white/10 bg-slate-900 px-3 py-2 pr-20 text-[11px] text-slate-300">
+                        {iframeSnippet}
+                      </pre>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyText("iframe", iframeSnippet)}
+                        className="absolute right-2 top-2 inline-flex items-center gap-1 rounded border border-white/10 bg-slate-800 px-2 py-0.5 text-[11px] text-slate-200 hover:bg-slate-700"
+                      >
+                        {copiedKey === "iframe" ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                        {copiedKey === "iframe" ? "Copied" : "Copy"}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Option B */}
+                <div className="rounded-xl border border-white/10 bg-slate-950/60 p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-sm font-semibold text-white">
+                      Option B: Embeddable Widget Script
+                    </h4>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyText("widget", widgetSnippet)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-1 text-xs font-medium text-indigo-300 hover:bg-indigo-500/20"
+                    >
+                      {copiedKey === "widget" ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                      {copiedKey === "widget" ? "Copied!" : "Copy Script"}
+                    </button>
+                  </div>
+                  <pre className="mt-2.5 overflow-x-auto rounded-lg border border-white/10 bg-slate-900 px-3 py-2 text-xs text-amber-300">
+                    {widgetSnippet}
+                  </pre>
+
+                  <div className="mt-3 space-y-1.5 text-xs text-slate-300">
+                    <p className="font-medium text-slate-200">Developer Integration Steps:</p>
+                    <ol className="list-decimal space-y-1 pl-4 text-slate-400">
+                      <li>
+                        Paste <code className="text-slate-200">&lt;div id=&quot;quickbook-widget&quot;&gt;&lt;/div&gt;</code> where the booking widget should appear on the hotel&apos;s page.
+                      </li>
+                      <li>
+                        Add the <code className="text-slate-200">&lt;script&gt;</code> tag right below it (or before <code className="text-slate-200">&lt;/body&gt;</code>).
+                      </li>
+                      <li>
+                        Keep <code className="text-slate-200">data-property-slug=&quot;{integrationProperty.slug}&quot;</code> unchanged so it loads this hotel&apos;s rooms &amp; rates.
+                      </li>
+                    </ol>
+                  </div>
+                </div>
+
+                {/* Live Sync Note */}
+                <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3.5 text-xs text-emerald-200">
+                  <p className="font-semibold text-emerald-300">Real-Time Inventory &amp; Details Sync</p>
+                  <p className="mt-1 text-emerald-100/80">
+                    Both options fetch live rooms, rates, and property details directly from the shared database API. Any update saved by the Hotel Manager in their dashboard reflects immediately on the booking page—no manual sync or rebuild required.
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-5 flex justify-end border-t border-white/10 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setIntegrationProperty(null)}
+                  className="rounded-lg border border-white/10 px-4 py-2 text-xs font-medium text-slate-300 hover:bg-white/5"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
