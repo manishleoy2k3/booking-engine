@@ -11,6 +11,12 @@ const CreateTenantSchema = z.object({
     .min(2)
     .max(64)
     .regex(/^[a-z0-9-]+$/, "Slug must contain lowercase letters, numbers, and hyphens only"),
+  email: z.string().email().optional().or(z.literal("")),
+  phone: z.string().max(30).optional().or(z.literal("")),
+  websiteUrl: z.string().url().optional().or(z.literal("")),
+  primaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  timezone: z.string().min(1).optional(),
+  currency: z.string().min(3).max(3).optional(),
 });
 
 async function getAuthenticatedActor(): Promise<AuthenticatedActor | null> {
@@ -86,8 +92,52 @@ export async function POST(req: NextRequest) {
         data: {
           name: parsed.data.name,
           slug: parsed.data.slug,
-          status: "TRIAL",
+          status: "ACTIVE",
         },
+      });
+
+      const property = await tx.property.create({
+        data: {
+          tenantId: created.id,
+          name: parsed.data.name,
+          slug: parsed.data.slug,
+          email: parsed.data.email || null,
+          phone: parsed.data.phone || null,
+          websiteUrl: parsed.data.websiteUrl || null,
+          primaryColor: parsed.data.primaryColor || "#4F46E5",
+          timezone: parsed.data.timezone || "Asia/Kolkata",
+          currency: parsed.data.currency || "INR",
+          status: "ACTIVE",
+        },
+      });
+
+      await tx.roomType.createMany({
+        data: [
+          {
+            tenantId: created.id,
+            propertyId: property.id,
+            name: "Deluxe Room",
+            slug: "deluxe-room",
+            description: "Spacious room with modern amenities, king bed, and complimentary Wi-Fi.",
+            maxAdults: 2,
+            maxChildren: 1,
+            totalRooms: 10,
+            baseRateMinor: 350000,
+            isActive: true,
+          },
+          {
+            tenantId: created.id,
+            propertyId: property.id,
+            name: "Executive Suite",
+            slug: "executive-suite",
+            description: "Premium suite with separate living area, city view, and breakfast included.",
+            maxAdults: 3,
+            maxChildren: 2,
+            totalRooms: 5,
+            baseRateMinor: 550000,
+            isActive: true,
+          },
+        ],
       });
 
       if (admin) {

@@ -72,7 +72,14 @@ export default function OnboardingWizardPage() {
       const tenantRes = await fetch("/api/v1/tenants", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: hotelName.trim(), slug: slug.trim() }),
+        body: JSON.stringify({
+          name: hotelName.trim(),
+          slug: slug.trim(),
+          email: contactEmail.trim(),
+          primaryColor,
+          timezone,
+          currency,
+        }),
       });
       const rawText = await tenantRes.text();
       let tenantJson: { data?: { name?: string; slug?: string }; error?: string } = {};
