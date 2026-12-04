@@ -76,7 +76,7 @@ export default function HostedBookingPage() {
   const [submittingBooking, setSubmittingBooking] = useState(false);
   const [bookingRef, setBookingRef] = useState<string | null>(null);
   const [upiQrDataUrl, setUpiQrDataUrl] = useState<string | null>(null);
-  const [upiId, setUpiId] = useState("hotelbaidyanatham@upi");
+  const [upiId, setUpiId] = useState("");
   const [utrNumber, setUtrNumber] = useState("");
   const [submittingUtr, setSubmittingUtr] = useState(false);
   const [paymentSubmitted, setPaymentSubmitted] = useState(false);

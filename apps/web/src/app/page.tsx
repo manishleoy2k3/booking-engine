@@ -28,7 +28,7 @@ const WORKSPACES = [
   {
     title: "Hotel Admin",
     description: "Manage reservations, room inventory, availability, payments and hotel operations.",
-    href: "/dashboard/hotel-baidyanatham-inn",
+    href: "/admin",
     tag: "Operations",
     icon: LayoutDashboard,
   },
@@ -135,7 +135,7 @@ export default async function HomePage() {
               Capabilities
             </a>
             <Link
-              href="/dashboard/hotel-baidyanatham-inn"
+              href="/admin"
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-700 shadow-2xs transition-colors hover:border-indigo-200 hover:bg-indigo-50/60 hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
             >
               <LayoutDashboard className="h-3.5 w-3.5 text-indigo-600" />
@@ -182,7 +182,7 @@ export default async function HomePage() {
 
                 <div className="flex flex-wrap items-center gap-3 pt-1">
                   <Link
-                    href="/dashboard/hotel-baidyanatham-inn"
+                    href="/admin"
                     className="inline-flex items-center gap-2 rounded-lg bg-indigo-500 px-5 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-indigo-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
                   >
                     Open Dashboard
@@ -437,7 +437,7 @@ export default async function HomePage() {
                 </li>
                 <li>
                   <Link
-                    href="/dashboard/hotel-baidyanatham-inn"
+                    href="/admin"
                     className="text-slate-300 hover:text-white transition-colors"
                   >
                     Hotel Login

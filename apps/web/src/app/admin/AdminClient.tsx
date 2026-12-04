@@ -29,7 +29,6 @@ import {
   CartesianGrid,
 } from "recharts";
 import { formatCurrency, formatDate } from "@/lib/utils";
-import { DEMO_AUDIT_LOGS, DEMO_PLANS, DEMO_TENANTS } from "@/lib/demo-data";
 
 interface TenantRow {
   id: string;
@@ -91,11 +90,10 @@ export function AdminClient({
 }) {
   const [section, setSection] = useState<AdminSection>("overview");
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [useDemo, setUseDemo] = useState(initialTenants.length === 0);
   const [customTenants, setCustomTenants] = useState<TenantRow[]>(initialTenants);
-  const tenants = useDemo && customTenants.length === 0 ? DEMO_TENANTS : customTenants;
-  const activePlans = useDemo && plans.length === 0 ? DEMO_PLANS : plans;
-  const activeAuditLogs = useDemo && auditLogs.length === 0 ? DEMO_AUDIT_LOGS : auditLogs;
+  const tenants = customTenants;
+  const activePlans = plans;
+  const activeAuditLogs = auditLogs;
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -292,17 +290,6 @@ export function AdminClient({
           </div>
 
           <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setUseDemo((v) => !v)}
-              className={`rounded-full border px-3 py-1 text-[11px] font-medium transition-colors ${
-                useDemo
-                  ? "border-indigo-500/40 bg-indigo-500/15 text-indigo-300 hover:bg-indigo-500/25"
-                  : "border-white/10 bg-white/5 text-slate-400 hover:text-white"
-              }`}
-            >
-              {useDemo ? "Demo Data: ON (Clear)" : "Load Demo Data"}
-            </button>
             <span
               className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
                 dbConnected
