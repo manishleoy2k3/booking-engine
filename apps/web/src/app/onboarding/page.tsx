@@ -103,11 +103,21 @@ export default function OnboardingWizardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white">
+    <div className="relative min-h-screen bg-slate-950 text-slate-900 flex flex-col">
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 bg-cover bg-center bg-no-repeat"
+        style={{ backgroundImage: "url('/images/hero-bg.jpg')" }}
+      />
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 bg-gradient-to-br from-slate-950/80 via-indigo-950/70 to-slate-900/75"
+      />
+
+      <header className="relative z-10 border-b border-indigo-100/80 bg-gradient-to-r from-indigo-50/95 via-white/95 to-slate-50/95 backdrop-blur-md shadow-xs">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-xs font-bold text-white">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-xs font-bold text-white shadow-xs">
               HF
             </div>
             <div>
@@ -116,17 +126,32 @@ export default function OnboardingWizardPage() {
             </div>
           </Link>
           <div className="flex items-center gap-3">
-            <Link href="/admin" className="text-xs font-medium text-slate-600 hover:text-slate-900">
+            <Link
+              href="/admin"
+              className="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100/80 hover:text-slate-900"
+            >
               Platform Admin
             </Link>
-            <Link href="/" className="text-xs font-medium text-slate-600 hover:text-slate-900">
+            <Link
+              href="/"
+              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
               Exit
             </Link>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl px-4 sm:px-6 py-8 space-y-6">
+      <main className="relative z-10 flex-1 mx-auto w-full max-w-4xl px-4 sm:px-6 py-8 sm:py-10 space-y-6">
+        <div className="space-y-1.5 text-white">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+            Onboard Your Property
+          </h1>
+          <p className="text-sm sm:text-base text-slate-200">
+            Set up your hotel profile, branding, booking domain, and team access in minutes.
+          </p>
+        </div>
+
         {/* Progress Stepper */}
         <nav aria-label="Onboarding progress" className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {STEPS.map((s) => {
@@ -138,12 +163,12 @@ export default function OnboardingWizardPage() {
                 key={s.id}
                 type="button"
                 onClick={() => s.id < step && setStep(s.id)}
-                className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-all ${
+                className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-all backdrop-blur-md ${
                   isCurrent
-                    ? "border-indigo-600 bg-indigo-50/60 shadow-sm"
+                    ? "border-indigo-400 bg-white shadow-lg"
                     : isDone
-                      ? "border-emerald-200 bg-white hover:border-emerald-300"
-                      : "border-slate-200 bg-white opacity-75"
+                      ? "border-emerald-300/80 bg-white/95 hover:bg-white"
+                      : "border-white/20 bg-white/80 opacity-90"
                 }`}
               >
                 <span
