@@ -68,6 +68,28 @@ export async function createBookingWithHold(input: CreateBookingInput) {
     throw new BookingError("Room type not found", 404);
   }
 
+  let ratePlan = await prisma.ratePlan.findFirst({
+    where: { id: input.ratePlanId, propertyId: property.id },
+  });
+  if (!ratePlan) {
+    ratePlan = await prisma.ratePlan.findFirst({
+      where: { propertyId: property.id, isActive: true },
+      orderBy: { createdAt: "asc" },
+    });
+  }
+  if (!ratePlan) {
+    ratePlan = await prisma.ratePlan.create({
+      data: {
+        tenantId: property.tenantId,
+        propertyId: property.id,
+        code: "STD",
+        name: "Standard Rate",
+        isActive: true,
+      },
+    });
+  }
+  const resolvedRatePlanId = ratePlan.id;
+
   const holdMinutes = property.bookingPolicy?.holdExpiryMinutes ?? 10;
   const expiresAt = new Date(Date.now() + holdMinutes * 60 * 1000);
 
@@ -128,7 +150,7 @@ export async function createBookingWithHold(input: CreateBookingInput) {
     const dailyRates = await tx.dailyRate.findMany({
       where: {
         roomTypeId: roomType.id,
-        ratePlanId: input.ratePlanId,
+        ratePlanId: resolvedRatePlanId,
         date: { gte: startDate, lte: endDate },
       },
     });
@@ -186,7 +208,7 @@ export async function createBookingWithHold(input: CreateBookingInput) {
         items: {
           create: {
             roomTypeId: roomType.id,
-            ratePlanId: input.ratePlanId,
+            ratePlanId: resolvedRatePlanId,
             quantity: input.rooms,
             nightlyRatesJson: nightlyRates,
             subtotalMinor: pricing.roomChargesMinor,
