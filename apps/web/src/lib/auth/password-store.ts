@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 
 interface PasswordStore {
   hotelPasswords: Map<string, string>; // propertySlug -> password
+  hotelManagerEmails: Map<string, string>; // propertySlug -> email
   platformAdminPassword: string | null;
   revokedBefore: Map<string, number>; // userId -> epoch ms
 }
@@ -12,6 +13,7 @@ function getStore(): PasswordStore {
   if (!globalForAuth.__hfAuthStore) {
     globalForAuth.__hfAuthStore = {
       hotelPasswords: new Map(),
+      hotelManagerEmails: new Map(),
       platformAdminPassword: null,
       revokedBefore: new Map(),
     };
@@ -45,6 +47,17 @@ export function getHotelManagerPassword(propertySlug: string): string {
 
 export function setHotelManagerPassword(propertySlug: string, newPassword: string): void {
   getStore().hotelPasswords.set(propertySlug.toLowerCase(), newPassword);
+}
+
+export function getHotelManagerEmail(propertySlug: string): string {
+  return (
+    getStore().hotelManagerEmails.get(propertySlug.toLowerCase()) ||
+    `desk@${propertySlug.toLowerCase()}.hotelflow.io`
+  );
+}
+
+export function setHotelManagerEmail(propertySlug: string, email: string): void {
+  getStore().hotelManagerEmails.set(propertySlug.toLowerCase(), email.trim().toLowerCase());
 }
 
 export function revokeUserSessions(userId: string): void {

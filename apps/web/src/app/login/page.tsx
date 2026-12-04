@@ -13,21 +13,24 @@ function LoginForm() {
   const initialRole =
     searchParams?.get("role") === "platform_admin" ? "platform_admin" : "hotel_manager";
   const initialSlug = searchParams?.get("propertySlug") || "";
+  const initialEmail = searchParams?.get("email") || "";
+  const isSetupMode = searchParams?.get("setup") === "1";
   const nextUrl = searchParams?.get("next");
 
   const [role, setRole] = useState<"hotel_manager" | "platform_admin">(initialRole);
   const [propertySlug, setPropertySlug] = useState(initialSlug);
   const [email, setEmail] = useState(
-    initialRole === "platform_admin"
-      ? ""
-      : initialSlug
-        ? `desk@${initialSlug}.hotelflow.io`
-        : ""
+    initialEmail ||
+      (initialRole === "platform_admin"
+        ? ""
+        : initialSlug
+          ? `desk@${initialSlug}.hotelflow.io`
+          : "")
   );
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [forgotMode, setForgotMode] = useState(false);
+  const [forgotMode, setForgotMode] = useState(isSetupMode);
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [resetMsg, setResetMsg] = useState<string | null>(null);
@@ -270,7 +273,7 @@ function LoginForm() {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. my-hotel-slug"
+                    placeholder="e.g. my-hotel-id"
                     value={propertySlug}
                     onChange={(e) => {
                       const val = e.target.value;
@@ -281,6 +284,9 @@ function LoginForm() {
                     }}
                     className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                   />
+                  <p className="text-[11px] text-slate-500">
+                    Default login: desk@&lt;property-id&gt;.hotelflow.io / Hotel@123456
+                  </p>
                 </div>
               )}
 

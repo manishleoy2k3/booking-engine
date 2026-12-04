@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import {
+  getHotelManagerEmail,
   getPlatformAdminCredentials,
   setHotelManagerPassword,
   setPlatformAdminPassword,
@@ -60,7 +61,7 @@ export async function POST(req: NextRequest) {
       select: { slug: true },
     });
 
-    if (!property || normalizedEmail !== `desk@${property.slug}.hotelflow.io`) {
+    if (!property || normalizedEmail !== getHotelManagerEmail(property.slug)) {
       return NextResponse.json(
         { error: "No Hotel Manager account found matching that property id and email." },
         { status: 404 }

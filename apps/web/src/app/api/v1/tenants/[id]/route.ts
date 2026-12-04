@@ -2,10 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getSessionContext } from "@/lib/auth/session";
+import { setHotelManagerEmail } from "@/lib/auth/password-store";
 
 const UpdateTenantSchema = z.object({
   name: z.string().min(2).max(120).optional(),
   status: z.enum(["ACTIVE", "SUSPENDED"]).optional(),
+  websiteUrl: z.string().nullable().optional(),
+  upiId: z.string().nullable().optional(),
+  logoUrl: z.string().nullable().optional(),
+  managerEmail: z.string().email().optional(),
 });
 
 export async function PATCH(
@@ -28,20 +33,51 @@ export async function PATCH(
       );
     }
 
-    const existing = await prisma.tenant.findUnique({ where: { id } });
+    const existing = await prisma.tenant.findUnique({
+      where: { id },
+      include: { properties: { select: { id: true, slug: true } } },
+    });
     if (!existing) {
       return NextResponse.json({ error: "Tenant not found." }, { status: 404 });
     }
 
+    const { name, status, websiteUrl, upiId, logoUrl, managerEmail } = parsed.data;
+
     const updated = await prisma.tenant.update({
       where: { id },
-      data: parsed.data,
+      data: {
+        ...(name !== undefined ? { name } : {}),
+        ...(status !== undefined ? { status } : {}),
+      },
       include: {
         properties: {
           select: { id: true, name: true, slug: true, status: true },
         },
       },
     });
+
+    const primaryProperty = existing.properties[0];
+    if (primaryProperty) {
+      if (
+        name !== undefined ||
+        websiteUrl !== undefined ||
+        upiId !== undefined ||
+        logoUrl !== undefined
+      ) {
+        await prisma.property.update({
+          where: { id: primaryProperty.id },
+          data: {
+            ...(name !== undefined ? { name } : {}),
+            ...(websiteUrl !== undefined ? { websiteUrl: websiteUrl || null } : {}),
+            ...(upiId !== undefined ? { upiId: upiId || null } : {}),
+            ...(logoUrl !== undefined ? { logoUrl: logoUrl || null } : {}),
+          },
+        });
+      }
+      if (managerEmail) {
+        setHotelManagerEmail(primaryProperty.slug, managerEmail);
+      }
+    }
 
     return NextResponse.json({ data: updated });
   } catch {

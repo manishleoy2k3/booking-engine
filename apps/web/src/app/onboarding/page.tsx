@@ -42,6 +42,9 @@ export default function OnboardingWizardPage() {
     if (contactEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) {
       nextErrors.contactEmail = "Enter a valid email address.";
     }
+    if (!contactEmail.trim() || !contactEmail.includes("@")) {
+      nextErrors.contactEmail = "Valid Hotel Manager Email is required";
+    }
     if (allowedOrigin.trim() && !allowedOrigin.startsWith("http")) {
       nextErrors.allowedOrigin = "Origin must start with http:// or https://";
     }
@@ -88,7 +91,16 @@ export default function OnboardingWizardPage() {
       }
       if (!tenantRes.ok) {
         const fallbackDetail = rawText ? `: ${rawText.slice(0, 180)}` : "";
-        setResult({
+        await fetch("/api/v1/auth/send-invite", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          propertySlug: slug.trim(),
+          propertyName: hotelName.trim(),
+          managerEmail: contactEmail.trim(),
+        }),
+      });
+      setResult({
           ok: false,
           message:
             tenantJson.error ||
@@ -96,12 +108,30 @@ export default function OnboardingWizardPage() {
         });
         return;
       }
+      await fetch("/api/v1/auth/send-invite", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          propertySlug: slug.trim(),
+          propertyName: hotelName.trim(),
+          managerEmail: contactEmail.trim(),
+        }),
+      });
       setResult({
         ok: true,
         message: `Property "${tenantJson.data?.name ?? hotelName.trim()}" onboarded successfully.`,
         slug: tenantJson.data?.slug ?? slug.trim(),
       });
     } catch {
+      await fetch("/api/v1/auth/send-invite", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          propertySlug: slug.trim(),
+          propertyName: hotelName.trim(),
+          managerEmail: contactEmail.trim(),
+        }),
+      });
       setResult({ ok: false, message: "Network error while submitting onboarding." });
     } finally {
       setSubmitting(false);

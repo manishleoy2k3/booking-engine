@@ -101,6 +101,14 @@ export function AdminClient({
   const [slug, setSlug] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [editingTenant, setEditingTenant] = useState<TenantRow | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editStatus, setEditStatus] = useState<"ACTIVE" | "SUSPENDED">("ACTIVE");
+  const [editManagerEmail, setEditManagerEmail] = useState("");
+  const [editWebsiteUrl, setEditWebsiteUrl] = useState("");
+  const [editUpiId, setEditUpiId] = useState("");
+  const [editLogoUrl, setEditLogoUrl] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
 
   useEffect(() => {
     if (!message) return;
@@ -167,24 +175,32 @@ export function AdminClient({
     }
   }
 
-  async function handleEditTenant(tenant: TenantRow) {
-    const newName = window.prompt("Update hotel/tenant name:", tenant.name);
-    if (!newName || !newName.trim()) return;
-    const newStatus = window.prompt(
-      "Update status (ACTIVE, PENDING, or SUSPENDED):",
-      tenant.status === "TRIAL" ? "ACTIVE" : tenant.status
-    );
-    if (!newStatus) return;
-    const normalizedStatus = newStatus.trim().toUpperCase();
-    if (!["ACTIVE", "PENDING", "SUSPENDED"].includes(normalizedStatus)) {
-      setMessage({ type: "err", text: "Status must be ACTIVE, PENDING, or SUSPENDED (no TRIAL)." });
-      return;
-    }
+  function handleEditTenant(tenant: TenantRow) {
+    setEditingTenant(tenant);
+    setEditName(tenant.name);
+    setEditStatus(tenant.status === "SUSPENDED" ? "SUSPENDED" : "ACTIVE");
+    setEditManagerEmail("");
+    setEditWebsiteUrl("");
+    setEditUpiId("");
+    setEditLogoUrl("");
+  }
+
+  async function handleSaveEditTenant(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingTenant) return;
+    setSavingEdit(true);
     try {
-      const res = await fetch(`/api/v1/tenants/${tenant.id}`, {
+      const res = await fetch(`/api/v1/tenants/${editingTenant.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: newName.trim(), status: normalizedStatus }),
+        body: JSON.stringify({
+          name: editName.trim(),
+          status: editStatus,
+          ...(editWebsiteUrl.trim() ? { websiteUrl: editWebsiteUrl.trim() } : {}),
+          ...(editUpiId.trim() ? { upiId: editUpiId.trim() } : {}),
+          ...(editLogoUrl.trim() ? { logoUrl: editLogoUrl.trim() } : {}),
+          ...(editManagerEmail.trim() ? { managerEmail: editManagerEmail.trim() } : {}),
+        }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -193,14 +209,17 @@ export function AdminClient({
       }
       setCustomTenants((prev) =>
         prev.map((t) =>
-          t.id === tenant.id
-            ? { ...t, name: json.data.name, status: json.data.status }
+          t.id === editingTenant.id
+            ? { ...t, name: json.data.name, status: json.data.status, properties: json.data.properties ?? t.properties }
             : t
         )
       );
       setMessage({ type: "ok", text: `Updated "${json.data.name}".` });
+      setEditingTenant(null);
     } catch {
       setMessage({ type: "err", text: "Network error while updating hotel." });
+    } finally {
+      setSavingEdit(false);
     }
   }
 
@@ -1009,6 +1028,109 @@ export function AdminClient({
           )}
         </main>
       </div>
+      {editingTenant && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-slate-900 p-6 shadow-2xl">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-base font-semibold text-white">
+                Edit Hotel: {editingTenant.name}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setEditingTenant(null)}
+                className="text-xs text-slate-400 hover:text-white"
+              >
+                Close
+              </button>
+            </div>
+            <form onSubmit={handleSaveEditTenant} className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="block text-xs font-medium text-slate-300">Hotel / Tenant Name</label>
+                  <input
+                    type="text"
+                    required
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    className="w-full rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="block text-xs font-medium text-slate-300">Status</label>
+                  <select
+                    value={editStatus}
+                    onChange={(e) => setEditStatus(e.target.value as "ACTIVE" | "SUSPENDED")}
+                    className="w-full rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white"
+                  >
+                    <option value="ACTIVE">ACTIVE</option>
+                    <option value="SUSPENDED">SUSPENDED</option>
+                  </select>
+                </div>
+              </div>
+              <div className="space-y-1">
+                <label className="block text-xs font-medium text-slate-300">
+                  Hotel Manager Email (optional)
+                </label>
+                <input
+                  type="email"
+                  placeholder="manager@hotel.com"
+                  value={editManagerEmail}
+                  onChange={(e) => setEditManagerEmail(e.target.value)}
+                  className="w-full rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white"
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="block text-xs font-medium text-slate-300">Website URL</label>
+                  <input
+                    type="url"
+                    placeholder="https://yourhotel.com"
+                    value={editWebsiteUrl}
+                    onChange={(e) => setEditWebsiteUrl(e.target.value)}
+                    className="w-full rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="block text-xs font-medium text-slate-300">UPI ID</label>
+                  <input
+                    type="text"
+                    placeholder="hotel@upi"
+                    value={editUpiId}
+                    onChange={(e) => setEditUpiId(e.target.value)}
+                    className="w-full rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white"
+                  />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <label className="block text-xs font-medium text-slate-300">Logo URL</label>
+                <input
+                  type="url"
+                  placeholder="https://yourhotel.com/logo.png"
+                  value={editLogoUrl}
+                  onChange={(e) => setEditLogoUrl(e.target.value)}
+                  className="w-full rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingTenant(null)}
+                  className="rounded-lg border border-white/10 px-4 py-2 text-xs font-medium text-slate-300 hover:bg-white/5"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingEdit}
+                  className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+                >
+                  {savingEdit ? "Saving..." : "Save Changes"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { SESSION_COOKIE_NAME, signSessionToken } from "@/lib/auth/session";
 import {
+  getHotelManagerEmail,
   getHotelManagerPassword,
   getPlatformAdminCredentials,
 } from "@/lib/auth/password-store";
@@ -84,7 +85,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const expectedEmail = `desk@${property.slug}.hotelflow.io`;
+    const expectedEmail = getHotelManagerEmail(property.slug);
     const hotelPassword = getHotelManagerPassword(property.slug);
 
     if (normalizedEmail !== expectedEmail || password !== hotelPassword) {
