@@ -53,7 +53,7 @@ export function LandingLoginDropdown() {
             className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700"
           >
             <LayoutDashboard className="h-4 w-4 text-indigo-600" />
-            <span>Hotel Admin</span>
+            <span>Hotel Manager</span>
           </Link>
           <div className="my-1 border-t border-slate-100" />
           <Link
@@ -63,7 +63,7 @@ export function LandingLoginDropdown() {
             className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700"
           >
             <CalendarCheck className="h-4 w-4 text-emerald-600" />
-            <span>Demo Login (Guest Booking)</span>
+            <span>Guest Booking Sample</span>
           </Link>
         </div>
       )}

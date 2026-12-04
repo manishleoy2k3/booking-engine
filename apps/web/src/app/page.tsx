@@ -144,7 +144,7 @@ export default async function HomePage() {
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                   <a
-                    href="#workspaces"
+                    href="#capabilities"
                     className="inline-flex items-center gap-2 rounded-lg border border-white/25 bg-white/10 px-5 py-2.5 text-sm font-medium text-white backdrop-blur-sm transition-colors hover:bg-white/20 hover:border-white/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
                   >
                     Explore Platform
@@ -336,7 +336,7 @@ export default async function HomePage() {
                     href="/login?role=hotel_manager"
                     className="text-slate-300 hover:text-white transition-colors"
                   >
-                    Hotel Admin
+                    Hotel Manager
                   </Link>
                 </li>
                 <li>
@@ -349,7 +349,7 @@ export default async function HomePage() {
                     href="/book/hotel-baidyanatham-inn"
                     className="text-slate-300 hover:text-white transition-colors"
                   >
-                    Demo Login (Guest Booking)
+                    Guest Booking Sample
                   </Link>
                 </li>
               </ul>
