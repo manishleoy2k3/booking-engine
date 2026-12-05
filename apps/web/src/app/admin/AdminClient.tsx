@@ -39,7 +39,7 @@ interface TenantRow {
   slug: string;
   status: string;
   createdAt: string;
-  properties: Array<{ id: string; name: string; slug: string; status: string }>;
+  properties: Array<{ id: string; name: string; slug: string; status: string; email?: string | null }>;
 }
 
 interface PlanRow {
@@ -162,6 +162,43 @@ export function AdminClient({
     } catch {}
     await fetch("/api/v1/auth/logout", { method: "POST" });
     window.location.href = "/login?role=platform_admin&next=/admin";
+  }
+
+  async function handleUpdatePropertyEmail(
+    propertyId: string,
+    propertyName: string,
+    currentEmail?: string | null
+  ) {
+    const nextEmail = window.prompt(
+      `Enter Reception / Property Email for "${propertyName}":`,
+      currentEmail ?? ""
+    );
+    if (nextEmail === null) return;
+    const trimmed = nextEmail.trim();
+    if (!trimmed) return;
+    try {
+      const res = await fetch(`/api/v1/properties/${propertyId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: trimmed }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setMessage({ type: "err", text: json.error || "Failed to update property email." });
+        return;
+      }
+      setCustomTenants((prev) =>
+        prev.map((t) => ({
+          ...t,
+          properties: t.properties.map((p) =>
+            p.id === propertyId ? { ...p, email: trimmed } : p
+          ),
+        }))
+      );
+      setMessage({ type: "ok", text: `Updated email for "${propertyName}" to ${trimmed}.` });
+    } catch {
+      setMessage({ type: "err", text: "Network error while updating property email." });
+    }
   }
 
   async function handleResetManagerPassword(propertySlug: string) {
@@ -818,6 +855,13 @@ export function AdminClient({
                                     className="inline-flex items-center rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-300 hover:bg-amber-500/20"
                                   >
                                     Reset Password
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleUpdatePropertyEmail(p.id, p.name, p.email)}
+                                    className="inline-flex items-center rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300 hover:bg-emerald-500/20"
+                                  >
+                                    {p.email ? "Edit Email" : "Set Email"}
                                   </button>
                                   <button
                                     type="button"

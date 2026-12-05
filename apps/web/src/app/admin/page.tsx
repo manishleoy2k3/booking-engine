@@ -17,7 +17,7 @@ export default async function PlatformAdminPage() {
     slug: string;
     status: string;
     createdAt: string;
-    properties: Array<{ id: string; name: string; slug: string; status: string }>;
+    properties: Array<{ id: string; name: string; slug: string; status: string; email: string | null }>;
   }> = [];
   let plans: Array<{
     id: string;
@@ -41,7 +41,7 @@ export default async function PlatformAdminPage() {
         prisma.tenant.findMany({
           orderBy: { createdAt: "desc" },
           include: {
-            properties: { select: { id: true, name: true, slug: true, status: true } },
+            properties: { select: { id: true, name: true, slug: true, status: true, email: true } },
           },
         }),
         prisma.subscriptionPlan.findMany({ orderBy: { monthlyPriceMinor: "asc" } }),

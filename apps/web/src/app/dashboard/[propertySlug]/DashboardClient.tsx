@@ -67,6 +67,7 @@ interface DashboardProps {
   propertyName: string;
   initialUpiId: string;
   initialWebsiteUrl: string;
+  initialEmail: string;
   initialLogoUrl: string;
   totalRooms: number;
   roomCategoriesCount: number;
@@ -91,6 +92,7 @@ export function DashboardClient({
   propertyName,
   initialUpiId,
   initialWebsiteUrl,
+  initialEmail,
   initialLogoUrl,
   totalRooms,
   roomCategoriesCount,
@@ -151,6 +153,7 @@ export function DashboardClient({
   );
   const [hotelNameInput, setHotelNameInput] = useState(propertyName);
   const [websiteUrlInput, setWebsiteUrlInput] = useState(initialWebsiteUrl);
+  const [emailInput, setEmailInput] = useState(initialEmail);
   const [logoUrlInput, setLogoUrlInput] = useState(initialLogoUrl);
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileMessage, setProfileMessage] = useState<{
@@ -221,6 +224,7 @@ export function DashboardClient({
         body: JSON.stringify({
           name: hotelNameInput.trim(),
           websiteUrl: websiteUrlInput.trim() || null,
+          email: emailInput.trim() || undefined,
           logoUrl: logoUrlInput.trim() || null,
         }),
       });
@@ -1180,6 +1184,19 @@ export function DashboardClient({
                         value={websiteUrlInput}
                         onChange={(e) => setWebsiteUrlInput(e.target.value)}
                         placeholder="https://yourhotel.com"
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label htmlFor="hotel-email" className="block text-sm font-medium text-slate-700">
+                        Reception / Property Email
+                      </label>
+                      <input
+                        id="hotel-email"
+                        type="email"
+                        value={emailInput}
+                        onChange={(e) => setEmailInput(e.target.value)}
+                        placeholder="reception@yourhotel.com"
                         className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                       />
                     </div>
