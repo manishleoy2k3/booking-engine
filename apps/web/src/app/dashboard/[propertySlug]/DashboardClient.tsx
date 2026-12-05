@@ -194,6 +194,32 @@ export function DashboardClient({
     }
   }
 
+  async function handleImageUpload(roomId: string, file: File | undefined) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxWidth = 1200;
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+        setRoomEdits((prev) => {
+          const current = prev[roomId];
+          if (!current) return prev;
+          return { ...prev, [roomId]: { ...current, imageUrl: dataUrl } };
+        });
+      };
+      img.src = String(reader.result ?? "");
+    };
+    reader.readAsDataURL(file);
+  }
+
   async function handleSaveRoom(roomId: string) {
     const draft = roomEdits[roomId];
     if (!draft) return;
@@ -421,7 +447,24 @@ export function DashboardClient({
         </div>
       }
     >
-      <div className="space-y-6">
+      <div className="space-y-6 rounded-2xl bg-gradient-to-br from-slate-50 via-indigo-50/40 to-amber-50/30 p-4 sm:p-6">
+        <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 shadow-sm">
+          <img
+            src="https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1600&q=80"
+            alt={propertyName}
+            className="h-36 w-full object-cover sm:h-44"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-slate-950/80 via-slate-900/55 to-slate-900/20" />
+          <div className="absolute inset-0 flex flex-col justify-end p-5 text-white">
+            <p className="text-xs font-medium uppercase tracking-wider text-indigo-200">
+              Hotel Manager Console
+            </p>
+            <h2 className="mt-1 text-xl font-bold sm:text-2xl">{propertyName}</h2>
+            <p className="mt-0.5 text-xs text-slate-200">
+              Manage rooms, rates, availability, and guest bookings in real time
+            </p>
+          </div>
+        </div>
         {activeTab === "overview" && (
           <>
         <PageHeader
@@ -883,20 +926,37 @@ export function DashboardClient({
                             />
                           </div>
                         )}
-                        <div className="space-y-1">
-                          <label className="block font-medium text-slate-600">Room Image URL</label>
-                          <input
-                            type="url"
-                            placeholder="https://..."
-                            value={draft.imageUrl}
-                            onChange={(e) =>
-                              setRoomEdits((prev) => ({
-                                ...prev,
-                                [rt.id]: { ...draft, imageUrl: e.target.value },
-                              }))
-                            }
-                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
-                          />
+                        <div className="space-y-1.5">
+                          <label className="block font-medium text-slate-600">Room Image</label>
+                          <div className="flex items-center gap-2">
+                            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100 transition-colors">
+                              <span>Upload Image</span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={(e) => {
+                                  const file = e.target.files?.[0];
+                                  void handleImageUpload(rt.id, file);
+                                  e.target.value = "";
+                                }}
+                              />
+                            </label>
+                            {draft.imageUrl.trim() && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setRoomEdits((prev) => ({
+                                    ...prev,
+                                    [rt.id]: { ...draft, imageUrl: "" },
+                                  }))
+                                }
+                                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                              >
+                                Remove
+                              </button>
+                            )}
+                          </div>
                         </div>
                         <div className="space-y-1">
                           <label className="block font-medium text-slate-600">Room Type / Name</label>

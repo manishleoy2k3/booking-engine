@@ -7,7 +7,7 @@ import { getSessionContext } from "@/lib/auth/session";
 const UpdateRoomTypeSchema = z.object({
   name: z.string().min(2).max(120).optional(),
   description: z.string().max(500).nullable().optional(),
-  imageUrl: z.string().max(1000).nullable().optional(),
+  imageUrl: z.string().max(2_000_000).nullable().optional(),
   totalRooms: z.number().int().min(0).max(500).optional(),
   baseRateMinor: z.number().int().min(100).optional(),
   maxAdults: z.number().int().min(1).max(20).optional(),
