@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { sendReceptionBookingConfirmationEmail } from "@/lib/notifications/receptionEmail";
 import { decryptSecret } from "@/lib/crypto/secrets";
 import { RazorpayAdapter } from "@/lib/payment/razorpay";
 
@@ -88,6 +89,36 @@ export async function POST(req: NextRequest) {
       });
     }
   });
+
+  if (payload.event === "payment.captured" && paymentId) {
+    const confirmedBooking = await prisma.booking.findUnique({
+      where: { id: payment.bookingId },
+      include: {
+        property: true,
+        guest: true,
+        items: true,
+      },
+    });
+    if (confirmedBooking) {
+      const firstItem = confirmedBooking.items[0];
+      await sendReceptionBookingConfirmationEmail({
+        toEmail: confirmedBooking.property.email,
+        propertyName: confirmedBooking.property.name,
+        bookingReference: confirmedBooking.reference,
+        guestName: confirmedBooking.guest?.fullName ?? "Guest",
+        guestEmail: confirmedBooking.guest?.email ?? "",
+        guestPhone: confirmedBooking.guest?.phone,
+        roomTypeName: "Room",
+        roomsCount: firstItem?.quantity ?? 1,
+        checkIn: confirmedBooking.checkIn.toISOString().slice(0, 10),
+        checkOut: confirmedBooking.checkOut.toISOString().slice(0, 10),
+        totalAmountMinor: confirmedBooking.taxMinor,
+        currency: confirmedBooking.currency,
+        paymentMethod: "Razorpay",
+        paymentReference: paymentId,
+      });
+    }
+  }
 
   return NextResponse.json({ status: "processed" });
 }

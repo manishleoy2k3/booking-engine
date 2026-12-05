@@ -1,6 +1,46 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { prisma } from "@/lib/db";
 import { BookingError, createBookingWithHold } from "@/lib/booking/service";
+
+export async function GET(req: NextRequest) {
+  const propertySlug = req.nextUrl.searchParams.get("propertySlug");
+  if (!propertySlug) {
+    return NextResponse.json({ error: "propertySlug is required" }, { status: 400 });
+  }
+
+  const property = await prisma.property.findUnique({
+    where: { slug: propertySlug },
+    select: { id: true },
+  });
+  if (!property) {
+    return NextResponse.json({ error: "Property not found" }, { status: 404 });
+  }
+
+  const bookings = await prisma.booking.findMany({
+    where: { propertyId: property.id },
+    orderBy: { createdAt: "desc" },
+    take: 25,
+    include: {
+      guest: { select: { fullName: true } },
+      items: { take: 1 },
+    },
+  });
+
+  return NextResponse.json({
+    data: bookings.map((b) => ({
+      id: b.id,
+      bookingReference: b.reference,
+      guestName: b.guest?.fullName || "Guest",
+      roomTypeName: "Room",
+      checkIn: b.checkIn.toISOString().slice(0, 10),
+      checkOut: b.checkOut.toISOString().slice(0, 10),
+      status: b.status,
+      totalAmountMinor: b.taxMinor,
+      currency: b.currency,
+    })),
+  });
+}
 
 const CreateBookingSchema = z.object({
   propertySlug: z.string().min(1),

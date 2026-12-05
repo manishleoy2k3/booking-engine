@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   BedDouble,
@@ -102,6 +102,48 @@ export function DashboardClient({
   const [resSearch, setResSearch] = useState("");
   const [resStatus, setResStatus] = useState("ALL");
   const [roomTypesList, setRoomTypesList] = useState(roomTypes);
+  const [newBookingAlert, setNewBookingAlert] = useState<{
+    bookingReference: string;
+    guestName: string;
+    roomTypeName: string;
+    totalAmountMinor: number;
+    currency: string;
+  } | null>(null);
+  const seenConfirmedIdsRef = useRef<Set<string>>(
+    new Set(bookings.filter((b) => b.status === "CONFIRMED").map((b) => b.id))
+  );
+
+  useEffect(() => {
+    const interval = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/v1/bookings?propertySlug=${encodeURIComponent(propertySlug)}`);
+        if (!res.ok) return;
+        const json = await res.json();
+        const latest = Array.isArray(json?.data) ? json.data : [];
+
+        for (const b of latest) {
+          if (b.status === "CONFIRMED" && !seenConfirmedIdsRef.current.has(b.id)) {
+            seenConfirmedIdsRef.current.add(b.id);
+            setNewBookingAlert({
+              bookingReference: b.bookingReference,
+              guestName: b.guestName,
+              roomTypeName: b.roomTypeName,
+              totalAmountMinor: b.totalAmountMinor,
+              currency: b.currency,
+            });
+            if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
+              new Notification("New Confirmed Booking", {
+                body: `${b.guestName} · ${b.roomTypeName} (${b.bookingReference})`,
+              });
+            }
+          }
+        }
+      } catch {
+        // Ignore transient polling errors
+      }
+    }, 20000);
+    return () => clearInterval(interval);
+  }, [propertySlug]);
   const [upiId, setUpiId] = useState(initialUpiId);
   const [savingUpi, setSavingUpi] = useState(false);
   const [upiMessage, setUpiMessage] = useState<{ type: "success" | "error"; text: string } | null>(
@@ -465,6 +507,37 @@ export function DashboardClient({
             </p>
           </div>
         </div>
+
+        {newBookingAlert && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 shadow-sm">
+            <div>
+              <span className="font-semibold">New Confirmed Booking:</span>{" "}
+              {newBookingAlert.guestName} · {newBookingAlert.roomTypeName} ({newBookingAlert.bookingReference}) —{" "}
+              <span className="font-semibold">
+                {newBookingAlert.currency} {(newBookingAlert.totalAmountMinor / 100).toLocaleString("en-IN")}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setActiveTab("reservations");
+                  setNewBookingAlert(null);
+                }}
+              >
+                View Reservations
+              </Button>
+              <button
+                type="button"
+                onClick={() => setNewBookingAlert(null)}
+                className="text-xs font-medium text-emerald-700 hover:text-emerald-900"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
         {activeTab === "overview" && (
           <>
         <PageHeader
