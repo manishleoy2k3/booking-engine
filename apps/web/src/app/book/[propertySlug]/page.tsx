@@ -31,6 +31,8 @@ interface RoomAvailabilityResult {
   roomTypeId: string;
   name: string;
   slug: string;
+  description?: string | null;
+  imageUrl?: string | null;
   maxAdults: number;
   maxChildren: number;
   baseRateMinor: number;
@@ -449,7 +451,7 @@ export default function HostedBookingPage() {
                         {/* Room Photo */}
                         <div className="md:col-span-4 relative min-h-[190px] bg-slate-200">
                           <img
-                            src={roomImg}
+                            src={room.imageUrl || roomImg}
                             alt={room.name}
                             className="h-full w-full object-cover"
                           />

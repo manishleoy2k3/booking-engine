@@ -33,6 +33,8 @@ export default async function HotelDashboardPage({
     id: string;
     name: string;
     slug: string;
+    description: string | null;
+    imageUrl: string | null;
     totalRooms: number;
     maxAdults: number;
     maxChildren: number;
@@ -76,6 +78,8 @@ export default async function HotelDashboardPage({
           id: rt.id,
           name: rt.name,
           slug: rt.slug,
+          description: rt.description,
+          imageUrl: rt.imageUrl,
           totalRooms: rt.totalRooms,
           maxAdults: rt.maxAdults,
           maxChildren: rt.maxChildren,

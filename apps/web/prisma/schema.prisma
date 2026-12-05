@@ -358,6 +358,7 @@ model RoomType {
   name          String
   slug          String
   description   String?
+  imageUrl      String?  @map("image_url")
   totalRooms    Int      @map("total_rooms")
   maxAdults     Int      @default(2) @map("max_adults")
   maxChildren   Int      @default(1) @map("max_children")

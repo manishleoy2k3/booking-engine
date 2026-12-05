@@ -69,6 +69,8 @@ export async function GET(req: NextRequest) {
       roomTypeId: rt.id,
       name: rt.name,
       slug: rt.slug,
+      description: rt.description,
+      imageUrl: rt.imageUrl,
       maxAdults: rt.maxAdults,
       maxChildren: rt.maxChildren,
       baseRateMinor: rt.baseRateMinor,

@@ -51,6 +51,8 @@ interface RoomTypeSummary {
   id: string;
   name: string;
   slug: string;
+  description?: string | null;
+  imageUrl?: string | null;
   totalRooms: number;
   maxAdults: number;
   maxChildren: number;
@@ -114,12 +116,33 @@ export function DashboardClient({
   } | null>(null);
 
   const [roomEdits, setRoomEdits] = useState<
-    Record<string, { name: string; totalRooms: number; baseRateInr: number }>
+    Record<
+      string,
+      {
+        name: string;
+        description: string;
+        imageUrl: string;
+        totalRooms: number;
+        baseRateInr: number;
+        maxAdults: number;
+        maxChildren: number;
+        isActive: boolean;
+      }
+    >
   >(() =>
     Object.fromEntries(
       roomTypes.map((rt) => [
         rt.id,
-        { name: rt.name, totalRooms: rt.totalRooms, baseRateInr: Math.round(rt.baseRateMinor / 100) },
+        {
+          name: rt.name,
+          description: rt.description ?? "",
+          imageUrl: rt.imageUrl ?? "",
+          totalRooms: rt.totalRooms,
+          baseRateInr: Math.round(rt.baseRateMinor / 100),
+          maxAdults: rt.maxAdults,
+          maxChildren: rt.maxChildren,
+          isActive: rt.isActive,
+        },
       ])
     )
   );
@@ -182,8 +205,13 @@ export function DashboardClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: draft.name.trim(),
-          totalRooms: Math.max(1, Number(draft.totalRooms) || 1),
+          description: draft.description.trim() || null,
+          imageUrl: draft.imageUrl.trim() || null,
+          totalRooms: Math.max(0, Number(draft.totalRooms) || 0),
           baseRateMinor: Math.max(100, Number(draft.baseRateInr) || 100) * 100,
+          maxAdults: Math.max(1, Number(draft.maxAdults) || 1),
+          maxChildren: Math.max(0, Number(draft.maxChildren) || 0),
+          isActive: draft.isActive,
         }),
       });
       const json = await res.json();
@@ -197,8 +225,13 @@ export function DashboardClient({
             ? {
                 ...rt,
                 name: draft.name.trim(),
-                totalRooms: Math.max(1, Number(draft.totalRooms) || 1),
+                description: draft.description.trim() || null,
+                imageUrl: draft.imageUrl.trim() || null,
+                totalRooms: Math.max(0, Number(draft.totalRooms) || 0),
                 baseRateMinor: Math.max(100, Number(draft.baseRateInr) || 100) * 100,
+                maxAdults: Math.max(1, Number(draft.maxAdults) || 1),
+                maxChildren: Math.max(0, Number(draft.maxChildren) || 0),
+                isActive: draft.isActive,
               }
             : rt
         )
@@ -819,8 +852,13 @@ export function DashboardClient({
                 {activeRoomTypes.map((rt) => {
                   const draft = roomEdits[rt.id] ?? {
                     name: rt.name,
+                    description: rt.description ?? "",
+                    imageUrl: rt.imageUrl ?? "",
                     totalRooms: rt.totalRooms,
                     baseRateInr: Math.round(rt.baseRateMinor / 100),
+                    maxAdults: rt.maxAdults,
+                    maxChildren: rt.maxChildren,
+                    isActive: rt.isActive,
                   };
                   return (
                     <Card key={rt.id}>
@@ -836,8 +874,32 @@ export function DashboardClient({
                         </CardDescription>
                       </CardHeader>
                       <CardContent className="space-y-3 text-xs text-slate-600">
+                        {draft.imageUrl.trim() && (
+                          <div className="overflow-hidden rounded-lg border border-slate-200 bg-slate-100 h-28">
+                            <img
+                              src={draft.imageUrl}
+                              alt={draft.name}
+                              className="h-full w-full object-cover"
+                            />
+                          </div>
+                        )}
                         <div className="space-y-1">
-                          <label className="block font-medium text-slate-600">Room Name</label>
+                          <label className="block font-medium text-slate-600">Room Image URL</label>
+                          <input
+                            type="url"
+                            placeholder="https://..."
+                            value={draft.imageUrl}
+                            onChange={(e) =>
+                              setRoomEdits((prev) => ({
+                                ...prev,
+                                [rt.id]: { ...draft, imageUrl: e.target.value },
+                              }))
+                            }
+                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="block font-medium text-slate-600">Room Type / Name</label>
                           <input
                             type="text"
                             value={draft.name}
@@ -845,6 +907,21 @@ export function DashboardClient({
                               setRoomEdits((prev) => ({
                                 ...prev,
                                 [rt.id]: { ...draft, name: e.target.value },
+                              }))
+                            }
+                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="block font-medium text-slate-600">Description</label>
+                          <textarea
+                            rows={2}
+                            placeholder="Room amenities, view, bed type..."
+                            value={draft.description}
+                            onChange={(e) =>
+                              setRoomEdits((prev) => ({
+                                ...prev,
+                                [rt.id]: { ...draft, description: e.target.value },
                               }))
                             }
                             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
@@ -883,6 +960,54 @@ export function DashboardClient({
                             />
                           </div>
                         </div>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div className="space-y-1">
+                            <label className="block font-medium text-slate-600">Max Adults</label>
+                            <input
+                              type="number"
+                              min={1}
+                              max={20}
+                              value={draft.maxAdults}
+                              onChange={(e) =>
+                                setRoomEdits((prev) => ({
+                                  ...prev,
+                                  [rt.id]: { ...draft, maxAdults: Math.max(1, Number(e.target.value) || 1) },
+                                }))
+                              }
+                              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="block font-medium text-slate-600">Max Children</label>
+                            <input
+                              type="number"
+                              min={0}
+                              max={10}
+                              value={draft.maxChildren}
+                              onChange={(e) =>
+                                setRoomEdits((prev) => ({
+                                  ...prev,
+                                  [rt.id]: { ...draft, maxChildren: Math.max(0, Number(e.target.value) || 0) },
+                                }))
+                              }
+                              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+                            />
+                          </div>
+                        </div>
+                        <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
+                          <input
+                            type="checkbox"
+                            checked={draft.isActive}
+                            onChange={(e) =>
+                              setRoomEdits((prev) => ({
+                                ...prev,
+                                [rt.id]: { ...draft, isActive: e.target.checked },
+                              }))
+                            }
+                            className="h-4 w-4 rounded border-slate-300"
+                          />
+                          Available for booking (Active)
+                        </label>
                         <div className="flex items-center justify-between pt-2">
                           <Button
                             size="sm"
@@ -1052,8 +1177,13 @@ export function DashboardClient({
                 {roomTypes.map((rt) => {
                   const draft = roomEdits[rt.id] ?? {
                     name: rt.name,
+                    description: rt.description ?? "",
+                    imageUrl: rt.imageUrl ?? "",
                     totalRooms: rt.totalRooms,
                     baseRateInr: Math.round(rt.baseRateMinor / 100),
+                    maxAdults: rt.maxAdults,
+                    maxChildren: rt.maxChildren,
+                    isActive: rt.isActive,
                   };
                   return (
                     <Card key={rt.id}>
