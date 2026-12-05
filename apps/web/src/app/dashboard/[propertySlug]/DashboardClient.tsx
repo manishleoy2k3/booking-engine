@@ -427,7 +427,7 @@ export function DashboardClient({
       contextLabel={propertyName}
       contextSublabel={`/${propertySlug}`}
       breadcrumbs={[{ label: "Property" }, { label: propertyName }, { label: navItems.find((n) => n.id === activeTab)?.label || "Dashboard" }]}
-      pageTitle={propertyName}
+      pageTitle=""
       userRole="Hotel Manager"
       userEmail={`desk@${propertySlug}.hotelflow.io`}
       hidePlatformLinks
@@ -472,7 +472,7 @@ export function DashboardClient({
           description="Live arrivals, departures, occupancy, and reservation activity."
           actions={
             <div className="flex flex-wrap gap-2">
-              <Link href={`/book/${propertySlug}`}>
+              <Link href={`/book/${propertySlug}`} target="_blank" rel="noopener noreferrer">
                 <Button variant="outline" size="sm">New Booking</Button>
               </Link>
               <Button variant="outline" size="sm" onClick={() => setActiveTab("categories")}>
@@ -641,7 +641,7 @@ export function DashboardClient({
               title="Reservations"
               description="Search, filter, and inspect guest reservations for this property."
               actions={
-                <Link href={`/book/${propertySlug}`}>
+                <Link href={`/book/${propertySlug}`} target="_blank" rel="noopener noreferrer">
                   <Button size="sm">New Booking</Button>
                 </Link>
               }
