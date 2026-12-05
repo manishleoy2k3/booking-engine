@@ -161,20 +161,6 @@ export default function OnboardingWizardPage() {
               <span className="block text-[11px] text-slate-500">Property Onboarding</span>
             </div>
           </Link>
-          <div className="flex items-center gap-3">
-            <Link
-              href="/admin"
-              className="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100/80 hover:text-slate-900"
-            >
-              Platform Admin
-            </Link>
-            <Link
-              href="/"
-              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-            >
-              Exit
-            </Link>
-          </div>
         </div>
       </header>
 
@@ -384,7 +370,19 @@ export default function OnboardingWizardPage() {
             </CardContent>
           </Card>
 
-          <div className="flex justify-end">
+          <div className="flex items-center justify-end gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              onClick={() => {
+                window.close();
+                window.history.back();
+              }}
+              className="bg-white"
+            >
+              Cancel
+            </Button>
             <Button type="submit" size="lg" loading={submitting}>
               Complete Onboarding
               <ArrowRight className="h-4 w-4" />

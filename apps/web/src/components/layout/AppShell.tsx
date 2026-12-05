@@ -211,6 +211,8 @@ export function AppShell({
         <div className="border-t border-white/10 p-3">
           <Link
             href="/onboarding"
+            target="_blank"
+            rel="noopener noreferrer"
             className="flex items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-white/10 transition-colors"
           >
             + Onboard New Hotel

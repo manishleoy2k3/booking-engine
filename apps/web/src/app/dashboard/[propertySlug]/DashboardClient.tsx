@@ -28,6 +28,7 @@ import {
   CartesianGrid,
 } from "recharts";
 import { AppShell, type NavItem } from "@/components/layout/AppShell";
+import { AvailabilityCalendar } from "@/components/dashboard/AvailabilityCalendar";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { KpiCard } from "@/components/ui/KpiCard";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
@@ -308,7 +309,7 @@ export function DashboardClient({
         return;
       }
       const created = json.data;
-      setRoomTypesList((prev) => [...prev, created]);
+      setRoomTypesList((prev) => [created, ...prev]);
       setRoomEdits((prev) => ({
         ...prev,
         [created.id]: {
@@ -413,7 +414,6 @@ export function DashboardClient({
     { id: "reservations", label: "Reservations", icon: CalendarCheck, badge: activeBookings.length, active: activeTab === "reservations", onClick: () => setActiveTab("reservations") },
     { id: "calendar", label: "Availability Calendar", icon: Calendar, active: activeTab === "calendar", onClick: () => setActiveTab("calendar") },
     { id: "categories", label: "Room Categories", icon: BedDouble, badge: activeCategoriesCount, active: activeTab === "categories", onClick: () => setActiveTab("categories") },
-    { id: "rooms", label: "Physical Rooms", icon: DoorOpen, badge: activeTotalRooms, active: activeTab === "rooms", onClick: () => setActiveTab("rooms") },
     { id: "rates", label: "Rate Plans", icon: Tag, active: activeTab === "rates", onClick: () => setActiveTab("rates") },
     { id: "payments", label: "Payments", icon: CreditCard, active: activeTab === "payments", onClick: () => setActiveTab("payments") },
     { id: "reports", label: "Reports", icon: FileBarChart2, active: activeTab === "reports", onClick: () => setActiveTab("reports") },
@@ -427,7 +427,7 @@ export function DashboardClient({
       contextLabel={propertyName}
       contextSublabel={`/${propertySlug}`}
       breadcrumbs={[{ label: "Property" }, { label: propertyName }, { label: navItems.find((n) => n.id === activeTab)?.label || "Dashboard" }]}
-      pageTitle="Property Operations"
+      pageTitle={propertyName}
       userRole="Hotel Manager"
       userEmail={`desk@${propertySlug}.hotelflow.io`}
       hidePlatformLinks
@@ -748,52 +748,16 @@ export function DashboardClient({
           <>
             <PageHeader
               title="Availability Calendar"
-              description="7-day room-category inventory overview."
+              description="Edit daily sellable room counts across Weekly, Monthly, and Yearly views."
             />
-            <Card>
-              <CardContent className="pt-5">
-                {activeRoomTypes.length === 0 ? (
-                  <EmptyState
-                    icon={Calendar}
-                    title="No room categories configured"
-                    description="Add room categories to view daily inventory and availability."
-                  />
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead>
-                        <tr className="border-b border-slate-200 text-slate-500">
-                          <th className="py-2.5 pr-4 font-medium">Room Category</th>
-                          {Array.from({ length: 7 }).map((_, i) => {
-                            const d = new Date();
-                            d.setDate(d.getDate() + i);
-                            return (
-                              <th key={i} className="py-2.5 px-2 text-center font-medium">
-                                {d.toLocaleDateString("en-IN", { day: "2-digit", month: "short" })}
-                              </th>
-                            );
-                          })}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {activeRoomTypes.map((rt) => (
-                          <tr key={rt.id}>
-                            <td className="py-3 pr-4 font-medium text-slate-900">{rt.name}</td>
-                            {Array.from({ length: 7 }).map((_, i) => (
-                              <td key={i} className="py-3 px-2 text-center">
-                                <span className="inline-flex rounded-md bg-emerald-50 px-2 py-1 font-medium text-emerald-700 border border-emerald-200">
-                                  {rt.totalRooms} avail
-                                </span>
-                              </td>
-                            ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+            <AvailabilityCalendar
+              propertySlug={propertySlug}
+              roomTypes={activeRoomTypes.map((rt) => ({
+                id: rt.id,
+                name: rt.name,
+                totalRooms: rt.totalRooms,
+              }))}
+            />
           </>
         )}
 
@@ -891,7 +855,7 @@ export function DashboardClient({
                 description="Click '+ Add Room Type' above to create your first room category."
               />
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="space-y-4">
                 {activeRoomTypes.map((rt) => {
                   const draft = roomEdits[rt.id] ?? {
                     name: rt.name,
@@ -916,166 +880,172 @@ export function DashboardClient({
                           Slug: {rt.slug} · {rt.maxAdults} Adults, {rt.maxChildren} Children
                         </CardDescription>
                       </CardHeader>
-                      <CardContent className="space-y-3 text-xs text-slate-600">
-                        {draft.imageUrl.trim() && (
-                          <div className="overflow-hidden rounded-lg border border-slate-200 bg-slate-100 h-28">
-                            <img
-                              src={draft.imageUrl}
-                              alt={draft.name}
-                              className="h-full w-full object-cover"
-                            />
+                      <CardContent className="text-xs text-slate-600">
+                        <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
+                          {/* Left: Room Image & Upload */}
+                          <div className="w-full lg:w-48 shrink-0 space-y-2">
+                            <div className="overflow-hidden rounded-lg border border-slate-200 bg-slate-100 h-28 flex items-center justify-center">
+                              {draft.imageUrl.trim() ? (
+                                <img
+                                  src={draft.imageUrl}
+                                  alt={draft.name}
+                                  className="h-full w-full object-cover"
+                                />
+                              ) : (
+                                <span className="text-[11px] text-slate-400">No image</span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <label className="inline-flex flex-1 justify-center cursor-pointer items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100 transition-colors">
+                                <span>Upload Image</span>
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  className="hidden"
+                                  onChange={(e) => {
+                                    const file = e.target.files?.[0];
+                                    void handleImageUpload(rt.id, file);
+                                    e.target.value = "";
+                                  }}
+                                />
+                              </label>
+                              {draft.imageUrl.trim() && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setRoomEdits((prev) => ({
+                                      ...prev,
+                                      [rt.id]: { ...draft, imageUrl: "" },
+                                    }))
+                                  }
+                                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                                >
+                                  Remove
+                                </button>
+                              )}
+                            </div>
                           </div>
-                        )}
-                        <div className="space-y-1.5">
-                          <label className="block font-medium text-slate-600">Room Image</label>
-                          <div className="flex items-center gap-2">
-                            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100 transition-colors">
-                              <span>Upload Image</span>
-                              <input
-                                type="file"
-                                accept="image/*"
-                                className="hidden"
-                                onChange={(e) => {
-                                  const file = e.target.files?.[0];
-                                  void handleImageUpload(rt.id, file);
-                                  e.target.value = "";
-                                }}
-                              />
-                            </label>
-                            {draft.imageUrl.trim() && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setRoomEdits((prev) => ({
-                                    ...prev,
-                                    [rt.id]: { ...draft, imageUrl: "" },
-                                  }))
-                                }
-                                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
-                              >
-                                Remove
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                        <div className="space-y-1">
-                          <label className="block font-medium text-slate-600">Room Type / Name</label>
-                          <input
-                            type="text"
-                            value={draft.name}
-                            onChange={(e) =>
-                              setRoomEdits((prev) => ({
-                                ...prev,
-                                [rt.id]: { ...draft, name: e.target.value },
-                              }))
-                            }
-                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
-                          />
-                        </div>
-                        <div className="space-y-1">
-                          <label className="block font-medium text-slate-600">Description</label>
-                          <textarea
-                            rows={2}
-                            placeholder="Room amenities, view, bed type..."
-                            value={draft.description}
-                            onChange={(e) =>
-                              setRoomEdits((prev) => ({
-                                ...prev,
-                                [rt.id]: { ...draft, description: e.target.value },
-                              }))
-                            }
-                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
-                          />
-                        </div>
-                        <div className="grid grid-cols-2 gap-3">
-                          <div className="space-y-1">
-                            <label className="block font-medium text-slate-600">Total Rooms</label>
-                            <input
-                              type="number"
-                              min={0}
-                              max={500}
-                              value={draft.totalRooms}
-                              onChange={(e) =>
-                                setRoomEdits((prev) => ({
-                                  ...prev,
-                                  [rt.id]: { ...draft, totalRooms: Math.max(0, Number(e.target.value) || 0) },
-                                }))
-                              }
-                              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <label className="block font-medium text-slate-600">Price / Night (₹)</label>
-                            <input
-                              type="number"
-                              min={1}
-                              value={draft.baseRateInr}
-                              onChange={(e) =>
-                                setRoomEdits((prev) => ({
-                                  ...prev,
-                                  [rt.id]: { ...draft, baseRateInr: Number(e.target.value) || 100 },
-                                }))
-                              }
-                              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
-                            />
-                          </div>
-                        </div>
-                        <div className="grid grid-cols-2 gap-3">
-                          <div className="space-y-1">
-                            <label className="block font-medium text-slate-600">Max Adults</label>
-                            <input
-                              type="number"
-                              min={1}
-                              max={20}
-                              value={draft.maxAdults}
-                              onChange={(e) =>
-                                setRoomEdits((prev) => ({
-                                  ...prev,
-                                  [rt.id]: { ...draft, maxAdults: Math.max(1, Number(e.target.value) || 1) },
-                                }))
-                              }
-                              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <label className="block font-medium text-slate-600">Max Children</label>
-                            <input
-                              type="number"
-                              min={0}
-                              max={10}
-                              value={draft.maxChildren}
-                              onChange={(e) =>
-                                setRoomEdits((prev) => ({
-                                  ...prev,
-                                  [rt.id]: { ...draft, maxChildren: Math.max(0, Number(e.target.value) || 0) },
-                                }))
-                              }
-                              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
-                            />
-                          </div>
-                        </div>
-                        <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
-                          <input
-                            type="checkbox"
-                            checked={draft.isActive}
-                            onChange={(e) =>
-                              setRoomEdits((prev) => ({
-                                ...prev,
-                                [rt.id]: { ...draft, isActive: e.target.checked },
-                              }))
-                            }
-                            className="h-4 w-4 rounded border-slate-300"
-                          />
-                          Available for booking (Active)
-                        </label>
-                        <div className="flex items-center justify-between pt-2">
-                          <Button
-                            size="sm"
-                            disabled={savingRoomId === rt.id}
-                            onClick={() => handleSaveRoom(rt.id)}
-                          >
-                            {savingRoomId === rt.id ? "Saving..." : "Update"}
-                          </Button>
+
+                          {/* Right: Horizontal Fields */}
+                          <div className="flex-1 space-y-3">
+                            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                              <div className="col-span-2 sm:col-span-1 space-y-1">
+                                <label className="block font-medium text-slate-600">Room Type / Name</label>
+                                <input
+                                  type="text"
+                                  value={draft.name}
+                                  onChange={(e) =>
+                                    setRoomEdits((prev) => ({
+                                      ...prev,
+                                      [rt.id]: { ...draft, name: e.target.value },
+                                    }))
+                                  }
+                                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <label className="block font-medium text-slate-600">Total Rooms</label>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={500}
+                                  value={draft.totalRooms}
+                                  onChange={(e) =>
+                                    setRoomEdits((prev) => ({
+                                      ...prev,
+                                      [rt.id]: { ...draft, totalRooms: Math.max(0, Number(e.target.value) || 0) },
+                                    }))
+                                  }
+                                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <label className="block font-medium text-slate-600">Price / Night (₹)</label>
+                                <input
+                                  type="number"
+                                  min={1}
+                                  value={draft.baseRateInr}
+                                  onChange={(e) =>
+                                    setRoomEdits((prev) => ({
+                                      ...prev,
+                                      [rt.id]: { ...draft, baseRateInr: Number(e.target.value) || 100 },
+                                    }))
+                                  }
+                                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <label className="block font-medium text-slate-600">Max Adults</label>
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={20}
+                                  value={draft.maxAdults}
+                                  onChange={(e) =>
+                                    setRoomEdits((prev) => ({
+                                      ...prev,
+                                      [rt.id]: { ...draft, maxAdults: Math.max(1, Number(e.target.value) || 1) },
+                                    }))
+                                  }
+                                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <label className="block font-medium text-slate-600">Max Children</label>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={10}
+                                  value={draft.maxChildren}
+                                  onChange={(e) =>
+                                    setRoomEdits((prev) => ({
+                                      ...prev,
+                                      [rt.id]: { ...draft, maxChildren: Math.max(0, Number(e.target.value) || 0) },
+                                    }))
+                                  }
+                                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+                                />
+                              </div>
+                            </div>
+
+                            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                              <div className="flex-1 space-y-1">
+                                <label className="block font-medium text-slate-600">Description</label>
+                                <input
+                                  type="text"
+                                  placeholder="Room amenities, view, bed type..."
+                                  value={draft.description}
+                                  onChange={(e) =>
+                                    setRoomEdits((prev) => ({
+                                      ...prev,
+                                      [rt.id]: { ...draft, description: e.target.value },
+                                    }))
+                                  }
+                                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+                                />
+                              </div>
+                              <label className="flex items-center gap-2 pb-1.5 text-xs font-medium text-slate-700 shrink-0">
+                                <input
+                                  type="checkbox"
+                                  checked={draft.isActive}
+                                  onChange={(e) =>
+                                    setRoomEdits((prev) => ({
+                                      ...prev,
+                                      [rt.id]: { ...draft, isActive: e.target.checked },
+                                    }))
+                                  }
+                                  className="h-4 w-4 rounded border-slate-300"
+                                />
+                                Active
+                              </label>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <Button
+                                  size="sm"
+                                  disabled={savingRoomId === rt.id}
+                                  onClick={() => handleSaveRoom(rt.id)}
+                                >
+                                  {savingRoomId === rt.id ? "Saving..." : "Update"}
+                                </Button>
                           <Button
                             size="sm"
                             variant="outline"
@@ -1085,6 +1055,9 @@ export function DashboardClient({
                           >
                             {deletingRoomId === rt.id ? "Deleting..." : "Delete"}
                           </Button>
+                              </div>
+                            </div>
+                          </div>
                         </div>
                       </CardContent>
                     </Card>
@@ -1137,18 +1110,60 @@ export function DashboardClient({
                         className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                       />
                     </div>
-                    <div className="space-y-1.5">
-                      <label htmlFor="hotel-logo" className="block text-sm font-medium text-slate-700">
-                        Hotel Logo URL
+                    <div className="space-y-2">
+                      <label className="block text-sm font-medium text-slate-700">
+                        Hotel Logo
                       </label>
-                      <input
-                        id="hotel-logo"
-                        type="url"
-                        value={logoUrlInput}
-                        onChange={(e) => setLogoUrlInput(e.target.value)}
-                        placeholder="https://yourhotel.com/logo.png"
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-                      />
+                      <div className="flex items-center gap-3">
+                        {logoUrlInput.trim() && (
+                          <div className="h-14 w-14 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-center shrink-0">
+                            <img
+                              src={logoUrlInput}
+                              alt="Hotel logo"
+                              className="h-full w-full object-contain"
+                            />
+                          </div>
+                        )}
+                        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-medium text-indigo-700 hover:bg-indigo-100 transition-colors">
+                          <span>Upload Logo</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              const reader = new FileReader();
+                              reader.onload = () => {
+                                const img = new Image();
+                                img.onload = () => {
+                                  const maxWidth = 600;
+                                  const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+                                  const canvas = document.createElement("canvas");
+                                  canvas.width = Math.round(img.width * scale);
+                                  canvas.height = Math.round(img.height * scale);
+                                  const ctx = canvas.getContext("2d");
+                                  if (!ctx) return;
+                                  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                                  setLogoUrlInput(canvas.toDataURL("image/png"));
+                                };
+                                img.src = String(reader.result ?? "");
+                              };
+                              reader.readAsDataURL(file);
+                              e.target.value = "";
+                            }}
+                          />
+                        </label>
+                        {logoUrlInput.trim() && (
+                          <button
+                            type="button"
+                            onClick={() => setLogoUrlInput("")}
+                            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </div>
                     </div>
                     {profileMessage && (
                       <p
@@ -1454,12 +1469,7 @@ export function DashboardClient({
                 <EmptyState
                   icon={Settings}
                   title={`${navItems.find((n) => n.id === activeTab)?.label} Workspace`}
-                  description="This operational module is connected to your property context. Use View Booking Page or Onboarding Wizard to test live reservations."
-                  action={
-                    <Link href={`/book/${propertySlug}`} target="_blank" rel="noopener noreferrer">
-                      <Button size="sm">View Booking Page</Button>
-                    </Link>
-                  }
+                  description="This operational module is connected to your property context."
                 />
               </CardContent>
             </Card>

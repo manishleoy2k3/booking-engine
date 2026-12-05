@@ -57,7 +57,7 @@ export default async function HotelDashboardPage({
       const property = await prisma.property.findUnique({
         where: { slug: propertySlug },
         include: {
-          roomTypes: true,
+          roomTypes: { orderBy: { createdAt: "desc" } },
           bookings: {
             orderBy: { createdAt: "desc" },
             take: 25,
